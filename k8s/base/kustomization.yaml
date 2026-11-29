@@ -10,6 +10,7 @@ resources:
   - namespace.yaml
   - configmap.yaml
   - servicemonitor-configmap.yaml
+  - prometheus-rules.yaml
   # - grafana-dashboard.yaml
   - secrets.yaml
   - ingress.yaml

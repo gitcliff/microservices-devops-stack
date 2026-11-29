@@ -44,3 +44,36 @@ alertmanager:
       limits:
         memory: 256Mi
         cpu: 200m
+  config:
+    global:
+      smtp_smarthost: "smtp.example.com:587"       # TODO: replace with your SMTP server
+      smtp_from: "alertmanager@example.com"         # TODO: replace with sender address
+      smtp_auth_username: "alertmanager@example.com" # TODO: replace with SMTP username
+      smtp_auth_password: "changeme-use-external-secret" # TODO: use a Kubernetes secret ref instead
+      smtp_require_tls: true
+    route:
+      receiver: email-warnings
+      group_by: ["alertname", "service_name"]
+      group_wait: 30s
+      group_interval: 5m
+      repeat_interval: 4h
+      routes:
+        - receiver: email-critical
+          match:
+            severity: critical
+          repeat_interval: 1h
+    receivers:
+      - name: email-critical
+        email_configs:
+          - to: "oncall@example.com"                # TODO: replace with your on-call email/group
+            send_resolved: true
+      - name: email-warnings
+        email_configs:
+          - to: "platform-team@example.com"         # TODO: replace with your team email/group
+            send_resolved: true
+    inhibit_rules:
+      - source_matchers:
+          - severity = critical
+        target_matchers:
+          - severity = warning
+        equal: ["alertname", "namespace"]
