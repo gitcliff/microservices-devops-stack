@@ -1,0 +1,132 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/monitoring.coreos.com/prometheusrule_v1.json
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: boutique-alerts
+  namespace: boutique
+  labels:
+    app.kubernetes.io/part-of: boutique
+spec:
+  groups:
+    - name: boutique-service-availability
+      rules:
+        - alert: ServiceDown
+          expr: up{namespace="boutique"} == 0
+          for: 1m
+          labels:
+            severity: critical
+          annotations:
+            summary: "{{ $labels.job }} is down"
+            description: "{{ $labels.job }} in namespace {{ $labels.namespace }} has been unreachable for more than 1 minute."
+
+        - alert: ServiceHighRestartRate
+          expr: increase(kube_pod_container_status_restarts_total{namespace="boutique"}[15m]) > 3
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "{{ $labels.pod }} is restarting frequently"
+            description: "Pod {{ $labels.pod }} has restarted {{ $value }} times in the last 15 minutes."
+
+    - name: boutique-latency
+      rules:
+        - alert: HighP99Latency
+          expr: histogram_quantile(0.99, sum(rate(http_request_duration_seconds_bucket{namespace="boutique"}[5m])) by (le, service_name)) > 1
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "{{ $labels.service_name }} p99 latency above 1s"
+            description: "{{ $labels.service_name }} p99 latency is {{ $value }}s, exceeding the 1s SLO for the last 10 minutes."
+
+        - alert: HighP95Latency
+          expr: histogram_quantile(0.95, sum(rate(http_request_duration_seconds_bucket{namespace="boutique"}[5m])) by (le, service_name)) > 0.5
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "{{ $labels.service_name }} p95 latency above 500ms"
+            description: "{{ $labels.service_name }} p95 latency is {{ $value }}s, exceeding the 500ms threshold for the last 10 minutes."
+
+    - name: boutique-error-rate
+      rules:
+        - alert: HighErrorRate
+          expr: |
+            (
+              sum(rate(http_requests_total{namespace="boutique", status_code=~"5.."}[5m])) by (service_name)
+              /
+              sum(rate(http_requests_total{namespace="boutique"}[5m])) by (service_name)
+            ) > 0.05
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "{{ $labels.service_name }} error rate above 5%"
+            description: "{{ $labels.service_name }} is returning 5xx errors at {{ $value | humanizePercentage }} for the last 5 minutes."
+
+        - alert: Elevated4xxRate
+          expr: |
+            (
+              sum(rate(http_requests_total{namespace="boutique", status_code=~"4.."}[5m])) by (service_name)
+              /
+              sum(rate(http_requests_total{namespace="boutique"}[5m])) by (service_name)
+            ) > 0.25
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "{{ $labels.service_name }} 4xx rate above 25%"
+            description: "{{ $labels.service_name }} is returning 4xx errors at {{ $value | humanizePercentage }} for the last 10 minutes."
+
+    - name: boutique-resources
+      rules:
+        - alert: HighMemoryUsage
+          expr: |
+            (
+              nodejs_heap_size_used_bytes{namespace="boutique"}
+              /
+              nodejs_heap_size_total_bytes{namespace="boutique"}
+            ) > 0.80
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "{{ $labels.service_name }} heap usage above 80%"
+            description: "{{ $labels.service_name }} Node.js heap usage is at {{ $value | humanizePercentage }} for the last 10 minutes."
+
+        - alert: HighPodCPU
+          expr: |
+            (
+              sum(rate(container_cpu_usage_seconds_total{namespace="boutique", container!=""}[5m])) by (pod)
+              /
+              sum(kube_pod_container_resource_limits{namespace="boutique", resource="cpu"}) by (pod)
+            ) > 0.85
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "{{ $labels.pod }} CPU usage above 85% of limit"
+            description: "Pod {{ $labels.pod }} is using {{ $value | humanizePercentage }} of its CPU limit for the last 10 minutes."
+
+        - alert: HighPodMemory
+          expr: |
+            (
+              sum(container_memory_working_set_bytes{namespace="boutique", container!=""}) by (pod)
+              /
+              sum(kube_pod_container_resource_limits{namespace="boutique", resource="memory"}) by (pod)
+            ) > 0.85
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "{{ $labels.pod }} memory usage above 85% of limit"
+            description: "Pod {{ $labels.pod }} is using {{ $value | humanizePercentage }} of its memory limit for the last 10 minutes."
+
+        - alert: HighEventLoopLag
+          expr: nodejs_eventloop_lag_seconds{namespace="boutique"} > 0.1
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "{{ $labels.service_name }} event loop lag above 100ms"
+            description: "{{ $labels.service_name }} Node.js event loop lag is {{ $value }}s, indicating the process may be blocked."
