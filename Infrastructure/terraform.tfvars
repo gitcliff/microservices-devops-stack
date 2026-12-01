@@ -2,10 +2,10 @@ region   = "us-east-1"
 vpc_name = "EKS-Demo-VPC"
 vpc_cidr = "10.1.0.0/16"
 
-availability_zones = ["us-east-1a", "us-east-1b", "us-east-1c"]
+availability_zones = ["us-east-1a", "us-east-1b"]
 
-public_subnet_cidrs  = ["10.1.1.0/24", "10.1.2.0/24", "10.1.3.0/24"]
-private_subnet_cidrs = ["10.1.4.0/24", "10.1.5.0/24", "10.1.6.0/24"]
+public_subnet_cidrs  = ["10.1.1.0/24", "10.1.2.0/24"]
+private_subnet_cidrs = ["10.1.4.0/24", "10.1.5.0/24"]
 
 cluster_name    = "eks-cluster"
 node_group_name = "eks-node-group"
@@ -31,3 +31,12 @@ repositories = [
 
 github_org  = "gitcliff"
 github_repo = "microservices-devops-stack"
+
+# EKS Access Entries — replace the placeholder ARNs with your actual IAM ARNs
+access_entries = [
+  {
+    principal_arn     = "arn:aws:iam::ACCOUNT_ID:role/AdminRole"
+    policy_arn        = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSClusterAdminPolicy"
+    access_scope_type = "cluster"
+  }
+]

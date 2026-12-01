@@ -33,6 +33,11 @@ resource "aws_eks_cluster" "eks" {
     endpoint_private_access = true
   }
 
+  access_config {
+    authentication_mode                         = "API"
+    bootstrap_cluster_creator_admin_permissions  = true
+  }
+
   encryption_config {
     resources = ["secrets"]
     provider {
@@ -133,6 +138,34 @@ resource "aws_eks_node_group" "node_group" {
     aws_iam_role_policy_attachment.cni_policy,
     aws_iam_role_policy_attachment.ecr_policy
   ]
+}
+
+# EKS Access Entries
+
+resource "aws_eks_access_entry" "access" {
+  for_each = { for entry in var.access_entries : entry.principal_arn => entry }
+
+  cluster_name  = aws_eks_cluster.eks.name
+  principal_arn = each.value.principal_arn
+  type          = each.value.type
+}
+
+resource "aws_eks_access_policy_association" "access" {
+  for_each = {
+    for entry in var.access_entries : entry.principal_arn => entry
+    if entry.policy_arn != null
+  }
+
+  cluster_name  = aws_eks_cluster.eks.name
+  principal_arn = each.value.principal_arn
+  policy_arn    = each.value.policy_arn
+
+  access_scope {
+    type       = each.value.access_scope_type
+    namespaces = each.value.access_scope_type == "namespace" ? each.value.namespaces : null
+  }
+
+  depends_on = [aws_eks_access_entry.access]
 }
 
 # EBS Volume and policies for EKS Node Group
