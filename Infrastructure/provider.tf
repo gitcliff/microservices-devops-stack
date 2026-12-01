@@ -1,5 +1,13 @@
 terraform {
-  required_version = ">= 1.5"
+  required_version = ">= 1.10"
+
+  backend "s3" {
+    bucket       = "eks-cluster-tfstate-store"
+    key          = "eks-cluster/terraform.tfstate"
+    region       = "us-east-1"
+    use_lockfile = true
+    encrypt      = true
+  }
 
   required_providers {
     aws = {
