@@ -58,6 +58,7 @@ CVE-2026-93748
 # Owner: repo maintainer | Review: 2027-02
 CVE-2026-140240
 CVE-2026-140241
+CVE-2026-140251
 CVE-2026-140252
 #
 # ── Application dependency overrides — all backend services ──────────────────
