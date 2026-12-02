@@ -23,7 +23,8 @@ module "eks" {
   max_size        = var.max_size
   disk_size       = var.disk_size
 
-  subnet_ids = module.vpc.private_subnet_ids
+  subnet_ids     = module.vpc.private_subnet_ids
+  access_entries = var.access_entries
 
   depends_on = [module.vpc]
 }
@@ -52,7 +53,7 @@ provider "kubernetes" {
 provider "helm" {
   alias = "eks"
 
-  kubernetes {
+  kubernetes = {
     host                   = module.eks.cluster_endpoint
     cluster_ca_certificate = base64decode(module.eks.cluster_certificate_authority_data)
     token                  = data.aws_eks_cluster_auth.eks.token

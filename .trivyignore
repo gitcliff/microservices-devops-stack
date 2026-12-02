@@ -50,6 +50,30 @@ CVE-2026-48815
 # Information disclosure via max-stale Cache-Control directive. No fixed version available.
 CVE-2026-93748
 
+# tar (patched to v7.5.24 in Dockerfiles; bundled inside npm 10.9.9 in node:22-alpine)
+# npm-internal; remaining CVEs are only fixed in tar 8.0.0 (breaking major) which
+# npm has not yet adopted. Not reachable through application code paths — tar is
+# used by npm during install, not at runtime.
+# CVE-2026-140242 resolved by tar 7.5.24 patch applied in Dockerfiles.
+# Awaiting Node.js/npm base-image update that bundles tar ≥ 8.0.0.
+# Owner: repo maintainer | Review: 2027-02
+CVE-2026-140234
+CVE-2026-140235
+CVE-2026-140236
+CVE-2026-140238
+CVE-2026-140239
+CVE-2026-140240
+CVE-2026-140241
+CVE-2026-140244
+CVE-2026-140245
+CVE-2026-140246
+CVE-2026-140247
+CVE-2026-140248
+CVE-2026-140249
+CVE-2026-140250
+CVE-2026-140251
+CVE-2026-140252
+#
 # ── Application dependency overrides — all backend services ──────────────────
 #
 # braces v3.0.3 — pinned via npm "overrides" in all six backend service package.json

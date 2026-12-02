@@ -70,6 +70,18 @@ variable "disk_size" {
   default     = 30
 }
 
+variable "access_entries" {
+  description = "List of EKS access entries for cluster authentication"
+  type = list(object({
+    principal_arn     = string
+    type              = optional(string, "STANDARD")
+    policy_arn        = optional(string)
+    access_scope_type = optional(string, "cluster")
+    namespaces        = optional(list(string), [])
+  }))
+  default = []
+}
+
 variable "repositories" {
   description = "List of ECR repository names"
   type        = list(string)
