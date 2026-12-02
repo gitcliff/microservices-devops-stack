@@ -33,8 +33,15 @@ FROM ${NODE_IMAGE}
 
 WORKDIR /app
 
-# 1. Upgrade OS packages AND drop root privileges setup early
+# 1. Upgrade OS packages, patch npm-bundled CVEs, set up non-root user
 RUN apk upgrade --no-cache \
+ && cd /tmp && npm init -y 2>/dev/null \
+ && npm install tar@7.5.24 cross-spawn@7.1.0 2>/dev/null \
+ && rm -rf /usr/local/lib/node_modules/npm/node_modules/tar \
+ && cp -r /tmp/node_modules/tar /usr/local/lib/node_modules/npm/node_modules/tar \
+ && rm -rf /usr/local/lib/node_modules/npm/node_modules/cross-spawn \
+ && cp -r /tmp/node_modules/cross-spawn /usr/local/lib/node_modules/npm/node_modules/cross-spawn \
+ && rm -rf /tmp/* /root/.npm \
  && addgroup -g 1001 -S nodejs \
  && adduser -S nodejs -u 1001 -G nodejs
 

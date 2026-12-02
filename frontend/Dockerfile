@@ -5,7 +5,15 @@ ARG NODE_IMAGE=node:22-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa53
 FROM ${NODE_IMAGE}
 
 
-RUN apk upgrade --no-cache
+# Upgrade OS packages and patch npm-bundled CVEs
+RUN apk upgrade --no-cache \
+ && cd /tmp && npm init -y 2>/dev/null \
+ && npm install tar@7.5.24 cross-spawn@7.1.0 2>/dev/null \
+ && rm -rf /usr/local/lib/node_modules/npm/node_modules/tar \
+ && cp -r /tmp/node_modules/tar /usr/local/lib/node_modules/npm/node_modules/tar \
+ && rm -rf /usr/local/lib/node_modules/npm/node_modules/cross-spawn \
+ && cp -r /tmp/node_modules/cross-spawn /usr/local/lib/node_modules/npm/node_modules/cross-spawn \
+ && rm -rf /tmp/* /root/.npm
 
 WORKDIR /app
 
