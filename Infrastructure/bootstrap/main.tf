@@ -43,12 +43,24 @@ resource "aws_s3_bucket_versioning" "tfstate" {
   }
 }
 
+resource "aws_kms_key" "tfstate" {
+  description             = "CMK for Terraform state bucket encryption"
+  deletion_window_in_days = 30
+  enable_key_rotation     = true
+}
+
+resource "aws_kms_alias" "tfstate" {
+  name          = "alias/tfstate-bucket-key"
+  target_key_id = aws_kms_key.tfstate.key_id
+}
+
 resource "aws_s3_bucket_server_side_encryption_configuration" "tfstate" {
   bucket = aws_s3_bucket.tfstate.id
 
   rule {
     apply_server_side_encryption_by_default {
-      sse_algorithm = "aws:kms"
+      sse_algorithm     = "aws:kms"
+      kms_master_key_id = aws_kms_key.tfstate.arn
     }
   }
 }
