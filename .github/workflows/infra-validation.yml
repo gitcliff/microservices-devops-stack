@@ -132,9 +132,12 @@ jobs:
           framework: terraform
           # Fail on HIGH and CRITICAL severity findings.
           soft_fail: false
-          # Skip checks that are not relevant for this setup or produce
-          # false positives on EKS module patterns.
-          skip_check: CKV_AWS_79
+          # Skip checks that are not relevant or disproportionate for this setup:
+          # - CKV_AWS_79: false positive on EKS module patterns
+          # - CKV_AWS_144: S3 cross-region replication — state bucket is already
+          #   versioned, CMK-encrypted, and access-logged; CRR adds significant
+          #   cost/complexity for a single-region deployment
+          skip_check: CKV_AWS_79,CKV_AWS_144
           output_format: cli
           output_file_path: console
 
