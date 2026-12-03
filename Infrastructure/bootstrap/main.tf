@@ -167,9 +167,14 @@ resource "aws_s3_bucket_logging" "tfstate" {
   target_prefix = "access-logs/"
 }
 
-# S3 bucket event notifications (CKV_AWS_61)
+# S3 bucket event notifications (CKV_AWS_61 / CKV2_AWS_62)
 resource "aws_s3_bucket_notification" "tfstate" {
   bucket      = aws_s3_bucket.tfstate.id
+  eventbridge = true
+}
+
+resource "aws_s3_bucket_notification" "tfstate_logs" {
+  bucket      = aws_s3_bucket.tfstate_logs.id
   eventbridge = true
 }
 
