@@ -34,8 +34,7 @@ resource "aws_eks_cluster" "eks" {
   }
 
   access_config {
-    authentication_mode                         = "API"
-    bootstrap_cluster_creator_admin_permissions  = true
+    authentication_mode = "API"
   }
 
   encryption_config {
