@@ -44,6 +44,15 @@ resource "aws_eks_cluster" "eks" {
     }
   }
 
+  # CKV_AWS_37: Enable all control-plane log types
+  enabled_cluster_log_types = [
+    "api",
+    "audit",
+    "authenticator",
+    "controllerManager",
+    "scheduler",
+  ]
+
   depends_on = [
     aws_iam_role_policy_attachment.cluster_policy
   ]
@@ -53,7 +62,24 @@ resource "aws_kms_key" "eks_secrets" {
   description             = "KMS key for EKS secrets encryption"
   deletion_window_in_days = 7
   enable_key_rotation     = true
+
+  policy = data.aws_iam_policy_document.eks_kms_key_policy.json
 }
+
+data "aws_iam_policy_document" "eks_kms_key_policy" {
+  statement {
+    sid    = "EnableRootAccountAccess"
+    effect = "Allow"
+    principals {
+      type        = "AWS"
+      identifiers = ["arn:aws:iam::${data.aws_caller_identity.current.account_id}:root"]
+    }
+    actions   = ["kms:*"]
+    resources = ["*"]
+  }
+}
+
+data "aws_caller_identity" "current" {}
 
 resource "aws_kms_alias" "eks_secrets" {
   name          = "alias/${var.cluster_name}-eks-secrets"
