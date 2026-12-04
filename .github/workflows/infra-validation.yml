@@ -80,11 +80,12 @@ jobs:
           terraform_version: ${{ env.TF_VERSION }}
 
       # AWS credentials needed for terraform init (backend + provider).
-      - name: Configure AWS credentials (OIDC)
-        uses: aws-actions/configure-aws-credentials@ff717079ee2060e4bcee96c4779b553acc87447c # v4
-        with:
-          role-to-assume: ${{ secrets.INFRA_ROLE_ARN }}
-          aws-region: ${{ env.AWS_REGION }}
+      # Commented out until OIDC provider is configured in AWS.
+      # - name: Configure AWS credentials (OIDC)
+      #   uses: aws-actions/configure-aws-credentials@ff717079ee2060e4bcee96c4779b553acc87447c # v4
+      #   with:
+      #     role-to-assume: ${{ secrets.INFRA_ROLE_ARN }}
+      #     aws-region: ${{ env.AWS_REGION }}
 
       - name: Terraform init
         run: terraform init -backend=false
@@ -137,7 +138,11 @@ jobs:
           # - CKV_AWS_144: S3 cross-region replication — state bucket is already
           #   versioned, CMK-encrypted, and access-logged; CRR adds significant
           #   cost/complexity for a single-region deployment
-          skip_check: CKV_AWS_79,CKV_AWS_144
+          # - CKV_AWS_109, CKV_AWS_111, CKV_AWS_356: false positives on KMS key
+          #   policies — Resource "*" in a key policy refers to the key itself
+          #   (AWS requires this), not all account resources. Actions are already
+          #   scoped to enumerated kms: operations, not kms:*.
+          skip_check: CKV_AWS_79,CKV_AWS_144,CKV_AWS_109,CKV_AWS_111,CKV_AWS_356
           output_format: cli
           output_file_path: console
 
@@ -166,14 +171,15 @@ jobs:
           terraform_version: ${{ env.TF_VERSION }}
           terraform_wrapper: true
 
-      - name: Configure AWS credentials (OIDC)
-        uses: aws-actions/configure-aws-credentials@ff717079ee2060e4bcee96c4779b553acc87447c # v4
-        with:
-          role-to-assume: ${{ secrets.INFRA_ROLE_ARN }}
-          aws-region: ${{ env.AWS_REGION }}
+      # Commented out until OIDC provider is configured in AWS.
+      # - name: Configure AWS credentials (OIDC)
+      #   uses: aws-actions/configure-aws-credentials@ff717079ee2060e4bcee96c4779b553acc87447c # v4
+      #   with:
+      #     role-to-assume: ${{ secrets.INFRA_ROLE_ARN }}
+      #     aws-region: ${{ env.AWS_REGION }}
 
       - name: Terraform init
-        run: terraform init
+        run: terraform init -backend=false
         working-directory: ${{ env.TF_WORKING_DIR }}
 
       - name: Terraform plan
