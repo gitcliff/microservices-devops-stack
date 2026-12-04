@@ -29,9 +29,6 @@ repositories = [
   "user-service"
 ]
 
-github_org  = "gitcliff"
-github_repo = "microservices-devops-stack"
-
 # EKS Access Entries — replace the placeholder ARNs with your actual IAM ARNs
 access_entries = [
   {

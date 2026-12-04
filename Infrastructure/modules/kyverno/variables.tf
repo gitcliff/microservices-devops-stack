@@ -37,9 +37,3 @@ variable "target_namespace" {
   type        = string
   default     = "boutique"
 }
-
-variable "excluded_namespaces" {
-  description = "Namespaces excluded from image verification policy"
-  type        = list(string)
-  default     = ["kube-system", "kube-node-lease", "kube-public", "kyverno", "argocd", "monitoring"]
-}

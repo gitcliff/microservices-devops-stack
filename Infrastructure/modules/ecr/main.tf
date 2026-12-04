@@ -13,15 +13,6 @@ variable "repositories" {
   type = list(string)
 }
 
-variable "github_org" {
-  description = "GitHub organization or username"
-  type        = string
-}
-
-variable "github_repo" {
-  description = "GitHub repository name"
-  type        = string
-}
 
 # ── ECR Repositories ─────────────────────────────────────────────────────────
 
@@ -94,7 +85,6 @@ data "aws_iam_policy_document" "ecr_kms_key_policy" {
 # long-lived AWS access keys.
 
 data "aws_caller_identity" "current" {}
-data "aws_region" "current" {}
 
 resource "aws_iam_openid_connect_provider" "github" {
   url            = "https://token.actions.githubusercontent.com"
