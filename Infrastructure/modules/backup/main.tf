@@ -1,10 +1,70 @@
+terraform {
+  required_version = ">= 1.10"
+
+  required_providers {
+    aws = {
+      source  = "hashicorp/aws"
+      version = "~> 5.0"
+    }
+  }
+}
+
 # =============================================================
 # AWS Backup — Automated EBS Volume Snapshots
 # =============================================================
 
+# KMS key for backup vault encryption
+resource "aws_kms_key" "backup" {
+  description             = "KMS key for AWS Backup vault encryption"
+  deletion_window_in_days = 7
+  enable_key_rotation     = true
+
+  policy = data.aws_iam_policy_document.backup_kms_key_policy.json
+}
+
+data "aws_caller_identity" "current" {}
+
+data "aws_iam_policy_document" "backup_kms_key_policy" {
+  statement {
+    sid    = "EnableRootAccountAccess"
+    effect = "Allow"
+    principals {
+      type        = "AWS"
+      identifiers = ["arn:aws:iam::${data.aws_caller_identity.current.account_id}:root"]
+    }
+    actions = [
+      "kms:Create*",
+      "kms:Describe*",
+      "kms:Enable*",
+      "kms:List*",
+      "kms:Put*",
+      "kms:Update*",
+      "kms:Revoke*",
+      "kms:Disable*",
+      "kms:Get*",
+      "kms:Delete*",
+      "kms:TagResource",
+      "kms:UntagResource",
+      "kms:ScheduleKeyDeletion",
+      "kms:CancelKeyDeletion",
+      "kms:Encrypt",
+      "kms:Decrypt",
+      "kms:ReEncrypt*",
+      "kms:GenerateDataKey*",
+    ]
+    resources = ["*"]
+  }
+}
+
+resource "aws_kms_alias" "backup" {
+  name          = "alias/${var.cluster_name}-backup-vault"
+  target_key_id = aws_kms_key.backup.key_id
+}
+
 # Backup Vault — where snapshots are stored
 resource "aws_backup_vault" "eks" {
-  name = "${var.cluster_name}-backup-vault"
+  name        = "${var.cluster_name}-backup-vault"
+  kms_key_arn = aws_kms_key.backup.arn
 
   tags = {
     Terraform = "true"

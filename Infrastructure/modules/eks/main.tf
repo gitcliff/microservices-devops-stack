@@ -1,3 +1,18 @@
+terraform {
+  required_version = ">= 1.10"
+
+  required_providers {
+    aws = {
+      source  = "hashicorp/aws"
+      version = "~> 5.0"
+    }
+    tls = {
+      source  = "hashicorp/tls"
+      version = "~> 4.0"
+    }
+  }
+}
+
 # EKS Cluster Role
 
 resource "aws_iam_role" "eks_cluster_role" {
@@ -34,8 +49,7 @@ resource "aws_eks_cluster" "eks" {
   }
 
   access_config {
-    authentication_mode                         = "API"
-    bootstrap_cluster_creator_admin_permissions  = true
+    authentication_mode = "API"
   }
 
   encryption_config {
@@ -44,6 +58,15 @@ resource "aws_eks_cluster" "eks" {
       key_arn = aws_kms_key.eks_secrets.arn
     }
   }
+
+  # CKV_AWS_37: Enable all control-plane log types
+  enabled_cluster_log_types = [
+    "api",
+    "audit",
+    "authenticator",
+    "controllerManager",
+    "scheduler",
+  ]
 
   depends_on = [
     aws_iam_role_policy_attachment.cluster_policy
@@ -54,7 +77,43 @@ resource "aws_kms_key" "eks_secrets" {
   description             = "KMS key for EKS secrets encryption"
   deletion_window_in_days = 7
   enable_key_rotation     = true
+
+  policy = data.aws_iam_policy_document.eks_kms_key_policy.json
 }
+
+data "aws_iam_policy_document" "eks_kms_key_policy" {
+  statement {
+    sid    = "EnableRootAccountAccess"
+    effect = "Allow"
+    principals {
+      type        = "AWS"
+      identifiers = ["arn:aws:iam::${data.aws_caller_identity.current.account_id}:root"]
+    }
+    actions = [
+      "kms:Create*",
+      "kms:Describe*",
+      "kms:Enable*",
+      "kms:List*",
+      "kms:Put*",
+      "kms:Update*",
+      "kms:Revoke*",
+      "kms:Disable*",
+      "kms:Get*",
+      "kms:Delete*",
+      "kms:TagResource",
+      "kms:UntagResource",
+      "kms:ScheduleKeyDeletion",
+      "kms:CancelKeyDeletion",
+      "kms:Encrypt",
+      "kms:Decrypt",
+      "kms:ReEncrypt*",
+      "kms:GenerateDataKey*",
+    ]
+    resources = ["*"]
+  }
+}
+
+data "aws_caller_identity" "current" {}
 
 resource "aws_kms_alias" "eks_secrets" {
   name          = "alias/${var.cluster_name}-eks-secrets"

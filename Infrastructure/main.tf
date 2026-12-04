@@ -33,8 +33,6 @@ module "ecr" {
   source = "./modules/ecr"
 
   repositories = var.repositories
-  github_org   = var.github_org
-  github_repo  = var.github_repo
 }
 
 # --- Kubernetes / Helm auth for in-cluster modules ---
@@ -53,7 +51,7 @@ provider "kubernetes" {
 provider "helm" {
   alias = "eks"
 
-  kubernetes = {
+  kubernetes {
     host                   = module.eks.cluster_endpoint
     cluster_ca_certificate = base64decode(module.eks.cluster_certificate_authority_data)
     token                  = data.aws_eks_cluster_auth.eks.token
