@@ -25,7 +25,7 @@ permissions:
   contents: read
 
 env:
-  TF_VERSION: "1.9"
+  TF_VERSION: "1.10"
   TF_WORKING_DIR: Infrastructure
   AWS_REGION: us-east-1
 
