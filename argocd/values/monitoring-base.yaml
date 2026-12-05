@@ -4,39 +4,12 @@
 namespaceOverride: monitoring
 
 # --- Prometheus ---
+# Scrape targets are discovered automatically via ServiceMonitor CRDs
+# in k8s/base/servicemonitor-configmap.yaml — no static configs needed.
 prometheus:
   prometheusSpec:
-    additionalScrapeConfigs:
-      - job_name: "gateway"
-        metrics_path: /metrics
-        scrape_interval: 15s
-        static_configs:
-          - targets: ["gateway.boutique.svc.cluster.local:3001"]
-      - job_name: "auth"
-        metrics_path: /metrics
-        scrape_interval: 15s
-        static_configs:
-          - targets: ["auth.boutique.svc.cluster.local:3002"]
-      - job_name: "product-service"
-        metrics_path: /metrics
-        scrape_interval: 15s
-        static_configs:
-          - targets: ["product-service.boutique.svc.cluster.local:3003"]
-      - job_name: "order-service"
-        metrics_path: /metrics
-        scrape_interval: 15s
-        static_configs:
-          - targets: ["order-service.boutique.svc.cluster.local:3004"]
-      - job_name: "orders"
-        metrics_path: /metrics
-        scrape_interval: 15s
-        static_configs:
-          - targets: ["orders.boutique.svc.cluster.local:3005"]
-      - job_name: "user-service"
-        metrics_path: /metrics
-        scrape_interval: 15s
-        static_configs:
-          - targets: ["user-service.boutique.svc.cluster.local:3006"]
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
 
 # --- Grafana ---
 grafana:
