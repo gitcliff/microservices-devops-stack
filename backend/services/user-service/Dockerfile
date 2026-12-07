@@ -35,7 +35,7 @@ WORKDIR /app
 # 1. Upgrade OS packages, patch npm-bundled CVEs, set up non-root user
 RUN apk upgrade --no-cache \
  && cd /tmp && npm init -y 2>/dev/null \
- && npm install tar@8.0.0 cross-spawn@7.1.0 2>/dev/null \
+ && npm install tar@7.5.24 cross-spawn@7.1.0 2>/dev/null \
  && rm -rf /usr/local/lib/node_modules/npm/node_modules/tar \
  && cp -r /tmp/node_modules/tar /usr/local/lib/node_modules/npm/node_modules/tar \
  && rm -rf /usr/local/lib/node_modules/npm/node_modules/cross-spawn \
