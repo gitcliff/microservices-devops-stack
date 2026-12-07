@@ -32,15 +32,8 @@ FROM ${NODE_IMAGE}
 
 WORKDIR /app
 
-# 1. Upgrade OS packages, patch npm-bundled CVEs, set up non-root user
+# 1. Upgrade OS packages, set up non-root user
 RUN apk upgrade --no-cache \
- && cd /tmp && npm init -y 2>/dev/null \
- && npm install tar@7.5.24 cross-spawn@7.1.0 2>/dev/null \
- && rm -rf /usr/local/lib/node_modules/npm/node_modules/tar \
- && cp -r /tmp/node_modules/tar /usr/local/lib/node_modules/npm/node_modules/tar \
- && rm -rf /usr/local/lib/node_modules/npm/node_modules/cross-spawn \
- && cp -r /tmp/node_modules/cross-spawn /usr/local/lib/node_modules/npm/node_modules/cross-spawn \
- && rm -rf /tmp/* /root/.npm \
  && addgroup -g 1001 -S nodejs \
  && adduser -S nodejs -u 1001 -G nodejs
 
@@ -48,10 +41,19 @@ RUN apk upgrade --no-cache \
 COPY services/user-service/package*.json ./
 RUN npm ci --omit=dev --ignore-scripts && npm cache clean --force
 
-# 3. Copy built artifacts from the builder stage
+# 3. Patch npm-bundled packages with CVE fixes (after npm ci, so install isn't affected)
+RUN cd /tmp && npm init -y 2>/dev/null \
+ && npm install tar@8.0.0 cross-spawn@7.1.0 2>/dev/null \
+ && rm -rf /usr/local/lib/node_modules/npm/node_modules/tar \
+ && cp -r /tmp/node_modules/tar /usr/local/lib/node_modules/npm/node_modules/tar \
+ && rm -rf /usr/local/lib/node_modules/npm/node_modules/cross-spawn \
+ && cp -r /tmp/node_modules/cross-spawn /usr/local/lib/node_modules/npm/node_modules/cross-spawn \
+ && rm -rf /tmp/* /root/.npm
+
+# 4. Copy built artifacts from the builder stage
 COPY --from=builder /backend/services/user-service/dist ./dist
 
-# 4. Correct ownership of app files to non-root user
+# 5. Correct ownership of app files to non-root user
 RUN chown -R nodejs:nodejs /app
 
 USER nodejs
