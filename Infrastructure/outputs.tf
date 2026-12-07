@@ -47,3 +47,13 @@ output "backup_plan_id" {
   description = "AWS Backup plan ID"
   value       = module.backup.plan_id
 }
+
+output "external_secrets_namespace" {
+  description = "External Secrets Operator namespace"
+  value       = module.external_secrets.namespace
+}
+
+output "external_secrets_secret_arn" {
+  description = "ARN of the boutique Secrets Manager secret"
+  value       = module.external_secrets.secret_arn
+}
