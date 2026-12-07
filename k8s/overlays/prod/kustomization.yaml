@@ -3,6 +3,7 @@ kind: Kustomization
 
 resources:
   - ../../base
+  - external-secret.yaml
 
 commonLabels:
   environment: prod
@@ -36,7 +37,13 @@ images:
     digest: sha256:PENDING
 
 patches:
-  - path: secrets.yaml
+  # Remove the static Secret from base — ExternalSecret owns it in prod
+  - patch: |
+      $patch: delete
+      apiVersion: v1
+      kind: Secret
+      metadata:
+        name: boutique-secrets
   - path: patches/image-pull-policy.yaml
     target:
       kind: Deployment

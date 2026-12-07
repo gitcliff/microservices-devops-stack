@@ -99,6 +99,24 @@ module "kyverno" {
   depends_on = [module.eks]
 }
 
+# --- External Secrets Operator ---
+
+module "external_secrets" {
+  source = "./modules/external-secrets"
+
+  providers = {
+    kubernetes = kubernetes.eks
+    helm       = helm.eks
+  }
+
+  cluster_name      = var.cluster_name
+  region            = var.region
+  oidc_provider_arn = module.eks.oidc_provider_arn
+  oidc_provider_url = module.eks.oidc_provider_url
+
+  depends_on = [module.eks]
+}
+
 # --- AWS Backup (EBS Volume Snapshots) ---
 
 module "backup" {
