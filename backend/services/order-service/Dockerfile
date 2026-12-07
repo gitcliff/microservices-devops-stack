@@ -20,7 +20,7 @@ RUN npm ci --omit=dev --ignore-scripts && npm cache clean --force
 
 # 3. Patch npm-bundled packages with CVE fixes (after npm ci, so install isn't affected)
 RUN cd /tmp && npm init -y 2>/dev/null \
- && npm install tar@8.0.0 cross-spawn@7.1.1 2>/dev/null \
+ && npm install tar@8.0.2 cross-spawn@7.1.1 2>/dev/null \
  && rm -rf /usr/local/lib/node_modules/npm/node_modules/tar \
  && cp -r /tmp/node_modules/tar /usr/local/lib/node_modules/npm/node_modules/tar \
  && rm -rf /usr/local/lib/node_modules/npm/node_modules/cross-spawn \
