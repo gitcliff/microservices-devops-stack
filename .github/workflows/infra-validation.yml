@@ -142,7 +142,10 @@ jobs:
           #   policies — Resource "*" in a key policy refers to the key itself
           #   (AWS requires this), not all account resources. Actions are already
           #   scoped to enumerated kms: operations, not kms:*.
-          skip_check: CKV_AWS_79,CKV_AWS_144,CKV_AWS_109,CKV_AWS_111,CKV_AWS_356
+          # - CKV2_AWS_57: Secrets Manager automatic rotation — intentionally
+          #   disabled. The rotation Lambda cannot update PostgreSQL credentials
+          #   in-band, so enabling it would break database connections.
+          skip_check: CKV_AWS_79,CKV_AWS_144,CKV_AWS_109,CKV_AWS_111,CKV_AWS_356,CKV2_AWS_57
           output_format: cli
           output_file_path: console
 

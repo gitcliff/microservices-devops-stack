@@ -36,12 +36,6 @@ variable "oidc_provider_url" {
   type        = string
 }
 
-variable "rotation_interval_days" {
-  description = "Number of days between automatic secret rotations"
-  type        = number
-  default     = 30
-}
-
 variable "initial_postgres_password" {
   description = "Initial seed value for postgres password in Secrets Manager. Update the real value out-of-band after first apply."
   type        = string
