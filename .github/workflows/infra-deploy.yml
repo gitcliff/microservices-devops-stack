@@ -16,11 +16,11 @@ name: Infrastructure Deploy
 # succeeds and the environment approval is granted.
 # ──────────────────────────────────────────────────────────────────────────────
 on:
-  push:
-    branches: [main]
-    paths:
-      - "Infrastructure/**"
-      - ".github/workflows/infra-deploy.yml"
+  # push:
+  #   branches: [main]
+  #   paths:
+  #     - "Infrastructure/**"
+  #     - ".github/workflows/infra-deploy.yml"
   workflow_dispatch:
     inputs:
       action:
