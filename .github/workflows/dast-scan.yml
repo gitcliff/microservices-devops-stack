@@ -1,0 +1,329 @@
+name: DAST Scan (ZAP)
+
+# ──────────────────────────────────────────────────────────────────────────────
+# Dynamic Application Security Testing using OWASP ZAP.
+#
+# Spins up the full application stack via Docker Compose, waits for health
+# checks, then runs ZAP baseline scans against the API gateway and frontend.
+# Baseline scans are passive (no active exploitation) and safe for CI.
+#
+# Trigger:
+#   - Automatically after a successful Build, Scan & Publish run
+#   - Manual dispatch for ad-hoc scanning
+#
+# Reports are uploaded as build artifacts and results are posted to the
+# workflow summary.
+# ──────────────────────────────────────────────────────────────────────────────
+on:
+  workflow_run:
+    workflows: ["Build, Scan & Publish"]
+    types: [completed]
+    branches: [main]
+
+  workflow_dispatch:
+    inputs:
+      scan_type:
+        description: "Scan type to run"
+        required: true
+        type: choice
+        options:
+          - baseline
+          - full-scan
+        default: baseline
+
+concurrency:
+  group: dast-scan-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  # ============================================================
+  # 1. DAST — API Gateway Scan
+  #
+  # Targets the API gateway which proxies to all backend services.
+  # This covers auth, products, orders, and users endpoints in a
+  # single scan through the gateway's /api/* routes.
+  # ============================================================
+  dast-api:
+    name: DAST — API Gateway
+    runs-on: ubuntu-latest
+
+    # Only run on successful build-publish or manual dispatch.
+    if: >-
+      github.event_name == 'workflow_dispatch'
+      || github.event.workflow_run.conclusion == 'success'
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # ── STAND UP THE APPLICATION STACK ──────────────────────
+      - name: Create .env for Docker Compose
+        run: |
+          cat > .env <<'DOTENV'
+          POSTGRES_PASSWORD=ci-test-only-not-a-secret
+          GF_ADMIN_PASSWORD=ci-admin
+          DOTENV
+          sed -i 's/^ *//' .env
+
+      - name: Build and start services
+        run: |
+          docker compose up -d --build --wait \
+            postgres gateway auth product-service order-service orders user-service
+        timeout-minutes: 10
+
+      - name: Wait for services to be healthy
+        run: |
+          echo "Waiting for services to be ready..."
+          MAX_RETRIES=30
+          RETRY_INTERVAL=5
+
+          services=(
+            "http://localhost:3001/health:gateway"
+            "http://localhost:3002/health:auth"
+            "http://localhost:3003/health:product-service"
+            "http://localhost:3004/health:order-service"
+            "http://localhost:3005/health:orders"
+            "http://localhost:3006/health:user-service"
+          )
+
+          for entry in "${services[@]}"; do
+            url="${entry%%:*}://$(echo "$entry" | cut -d: -f2-3 | sed 's|://||')"
+            # Re-parse: split on last colon-delimited name
+            url="$(echo "$entry" | rev | cut -d: -f2- | rev)"
+            name="$(echo "$entry" | rev | cut -d: -f1 | rev)"
+
+            echo -n "  Waiting for ${name}..."
+            for i in $(seq 1 $MAX_RETRIES); do
+              if curl -sf "$url" > /dev/null 2>&1; then
+                echo " ready ✓"
+                break
+              fi
+              if [ "$i" -eq "$MAX_RETRIES" ]; then
+                echo " TIMEOUT ✗"
+                echo "::error::${name} did not become healthy within $((MAX_RETRIES * RETRY_INTERVAL))s"
+                docker compose logs "$name" --tail=50
+                exit 1
+              fi
+              sleep $RETRY_INTERVAL
+            done
+          done
+
+          echo ""
+          echo "All services are healthy."
+
+      # ── ZAP API SCAN ───────────────────────────────────────
+      # Baseline scan: passive analysis only (spidering + passive rules).
+      # Full scan: adds active attack vectors (slower, more thorough).
+      - name: Run ZAP scan against API Gateway
+        uses: zaproxy/action-baseline@v0.14.0
+        if: inputs.scan_type != 'full-scan'
+        with:
+          target: "http://localhost:3001"
+          rules_file_name: ".zap/rules.tsv"
+          # Fail on WARN or FAIL alerts (after rule filtering).
+          fail_action: true
+          # Allow ZAP to follow API paths.
+          cmd_options: >-
+            -j
+            -a
+            -d
+
+      - name: Run ZAP full scan against API Gateway
+        uses: zaproxy/action-full-scan@v0.12.0
+        if: inputs.scan_type == 'full-scan'
+        with:
+          target: "http://localhost:3001"
+          rules_file_name: ".zap/rules.tsv"
+          fail_action: true
+          cmd_options: >-
+            -j
+            -a
+
+      # ── REPORTS ────────────────────────────────────────────
+      - name: Upload ZAP API report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: zap-api-report
+          path: report_html.html
+          retention-days: 30
+          if-no-files-found: warn
+
+      # ── TEARDOWN ───────────────────────────────────────────
+      - name: Capture service logs on failure
+        if: failure()
+        run: |
+          mkdir -p /tmp/service-logs
+          for svc in gateway auth product-service order-service orders user-service postgres; do
+            docker compose logs "$svc" --tail=100 > "/tmp/service-logs/${svc}.log" 2>&1
+          done
+
+      - name: Upload service logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dast-service-logs
+          path: /tmp/service-logs/
+          retention-days: 7
+
+      - name: Teardown
+        if: always()
+        run: docker compose down -v --remove-orphans
+
+  # ============================================================
+  # 2. DAST — Frontend Scan
+  #
+  # Scans the React frontend for client-side vulnerabilities
+  # (XSS, DOM injection, insecure cookies, missing headers).
+  # ============================================================
+  dast-frontend:
+    name: DAST — Frontend
+    runs-on: ubuntu-latest
+
+    if: >-
+      github.event_name == 'workflow_dispatch'
+      || github.event.workflow_run.conclusion == 'success'
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Create .env for Docker Compose
+        run: |
+          cat > .env <<'DOTENV'
+          POSTGRES_PASSWORD=ci-test-only-not-a-secret
+          GF_ADMIN_PASSWORD=ci-admin
+          DOTENV
+          sed -i 's/^ *//' .env
+
+      # Start minimal stack: frontend needs gateway for API proxy.
+      # CI override builds frontend from Dockerfile instead of nginx volume mounts.
+      - name: Build and start services
+        run: |
+          docker compose -f docker-compose.yml -f docker-compose.ci.yml \
+            up -d --build --wait \
+            postgres gateway auth product-service frontend
+        timeout-minutes: 10
+
+      - name: Wait for frontend to be ready
+        run: |
+          echo -n "Waiting for frontend..."
+          for i in $(seq 1 30); do
+            if curl -sf http://localhost:3000 > /dev/null 2>&1; then
+              echo " ready ✓"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo " TIMEOUT ✗"
+          echo "::error::Frontend did not become ready within 150s"
+          docker compose logs frontend --tail=50
+          exit 1
+
+      # ── ZAP FRONTEND SCAN ─────────────────────────────────
+      - name: Run ZAP scan against Frontend
+        uses: zaproxy/action-baseline@v0.14.0
+        if: inputs.scan_type != 'full-scan'
+        with:
+          target: "http://localhost:3000"
+          rules_file_name: ".zap/rules.tsv"
+          fail_action: true
+          # -a: include alpha passive rules for broader coverage.
+          cmd_options: "-a"
+
+      - name: Run ZAP full scan against Frontend
+        uses: zaproxy/action-full-scan@v0.12.0
+        if: inputs.scan_type == 'full-scan'
+        with:
+          target: "http://localhost:3000"
+          rules_file_name: ".zap/rules.tsv"
+          fail_action: true
+
+      # ── REPORTS ────────────────────────────────────────────
+      - name: Upload ZAP Frontend report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: zap-frontend-report
+          path: report_html.html
+          retention-days: 30
+          if-no-files-found: warn
+
+      - name: Teardown
+        if: always()
+        run: |
+          docker compose -f docker-compose.yml -f docker-compose.ci.yml \
+            down -v --remove-orphans
+
+  # ============================================================
+  # 3. DAST GATE
+  #
+  # Aggregates results from both scans into a single status check.
+  # Posts a summary to the workflow run.
+  # ============================================================
+  dast-gate:
+    name: DAST Gate
+    runs-on: ubuntu-latest
+    if: always()
+    needs: [dast-api, dast-frontend]
+
+    steps:
+      - name: Download all ZAP reports
+        uses: actions/download-artifact@v4
+        with:
+          pattern: "zap-*-report"
+          path: /tmp/zap-reports
+          merge-multiple: true
+        continue-on-error: true
+
+      - name: Evaluate DAST results
+        run: |
+          failed=0
+
+          for pair in \
+            "dast-api:${{ needs.dast-api.result }}" \
+            "dast-frontend:${{ needs.dast-frontend.result }}"; do
+            job="${pair%%:*}"
+            result="${pair#*:}"
+            if [[ "$result" != "success" ]]; then
+              echo "❌ ${job} did not pass (result: ${result})"
+              failed=1
+            else
+              echo "✅ ${job} passed"
+            fi
+          done
+
+          if [[ "$failed" -eq 1 ]]; then
+            echo ""
+            echo "::error::DAST gate failed — review ZAP reports in build artifacts."
+            exit 1
+          fi
+          echo ""
+          echo "✅ All DAST scans passed"
+
+      - name: Write DAST summary
+        if: always()
+        run: |
+          {
+            echo "## DAST Scan Summary (OWASP ZAP)"
+            echo ""
+            echo "| Scan Target | Result |"
+            echo "|-------------|--------|"
+            echo "| API Gateway | \`${{ needs.dast-api.result }}\` |"
+            echo "| Frontend    | \`${{ needs.dast-frontend.result }}\` |"
+            echo ""
+            echo "| Field | Value |"
+            echo "|-------|-------|"
+            echo "| Commit  | \`${{ github.sha }}\` |"
+            echo "| Trigger | \`${{ github.event_name }}\` |"
+            echo "| Scan    | \`${{ inputs.scan_type || 'baseline' }}\` |"
+            echo ""
+            echo "### Reports"
+            echo "Download ZAP HTML reports from the **Artifacts** section above."
+            echo ""
+            echo "### Alert Tuning"
+            echo "False positives can be suppressed in \`.zap/rules.tsv\`."
+          } >> "$GITHUB_STEP_SUMMARY"
