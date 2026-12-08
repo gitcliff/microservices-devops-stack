@@ -1,0 +1,14 @@
+# CI override for DAST scanning.
+# Replaces the nginx volume-mount frontend with a full Dockerfile build
+# so the frontend can run without pre-built artifacts on the host.
+#
+# Usage: docker compose -f docker-compose.yml -f docker-compose.ci.yml up -d
+services:
+  frontend:
+    image: ""
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    volumes: []
+    ports:
+      - "3000:3000"

@@ -1,0 +1,38 @@
+# ZAP Alert Filter Rules
+# Format: <alert-id>	IGNORE|WARN|FAIL	<rule-name>
+# See: https://www.zaproxy.org/docs/docker/baseline-scan/#rules-file
+#
+# IGNORE = suppress entirely (confirmed false positive)
+# WARN   = report but don't fail the build
+# FAIL   = fail the build if triggered (default for HIGH/CRITICAL)
+#
+# ── Informational / Low — suppress noise ──────────────────────────────
+10003	WARN	Vulnerable JS Library (flagged on bundled React dev artifacts)
+10015	IGNORE	Re-examine Cache-control Directives
+10021	IGNORE	X-Content-Type-Options Header Missing (set by nginx/serve in prod)
+10036	IGNORE	Server Leaks Version Information via Server HTTP Response Header
+10038	IGNORE	Content Security Policy (CSP) Header Not Set (handled at ingress)
+10049	IGNORE	Storable and Cacheable Content
+10055	IGNORE	CSP: Wildcard Directive (dev-only relaxed CSP)
+10063	IGNORE	Permissions Policy Header Not Set
+10098	IGNORE	Cross-Domain Misconfiguration
+10109	IGNORE	Modern Web Application (informational)
+#
+# ── Medium — warn but don't block ─────────────────────────────────────
+10010	WARN	Cookie No HttpOnly Flag (dev cookie config)
+10011	WARN	Cookie Without Secure Flag (non-TLS in CI)
+10054	WARN	Cookie without SameSite Attribute
+10035	WARN	Strict-Transport-Security Header Not Set (no TLS in CI)
+90033	WARN	Loosely Scoped Cookie
+#
+# ── High / Critical — always fail ─────────────────────────────────────
+40012	FAIL	Cross Site Scripting (Reflected)
+40014	FAIL	Cross Site Scripting (Persistent)
+40018	FAIL	SQL Injection
+40019	FAIL	SQL Injection (MySQL)
+40020	FAIL	SQL Injection (Hypersonic)
+40021	FAIL	SQL Injection (Oracle)
+40022	FAIL	SQL Injection (PostgreSQL)
+90019	FAIL	Server Side Code Injection
+90020	FAIL	Remote OS Command Injection
+90021	FAIL	XPath Injection
