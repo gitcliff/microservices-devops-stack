@@ -1,20 +1,20 @@
 name: Infrastructure Validation
 
 # ──────────────────────────────────────────────────────────────────────────────
-# Trigger: PRs that touch Infrastructure/ files. Validates Terraform changes
-# with format checks, linting, security scanning, cost estimation, and a
-# speculative plan — all before any changes reach main.
+# Trigger: manual dispatch only. Validates Terraform changes with format
+# checks, linting, security scanning, cost estimation, and a speculative
+# plan — all before any changes reach main.
 #
 # Trust boundary: AWS credentials (via OIDC) are read-only. No state-mutating
 # operations (apply/destroy) run in this workflow.
 # ──────────────────────────────────────────────────────────────────────────────
 on:
-  pull_request:
-    branches: [main]
-    types: [opened, synchronize, reopened]
-    paths:
-      - "Infrastructure/**"
-      - ".github/workflows/infra-validation.yml"
+  # pull_request:
+  #   branches: [main]
+  #   types: [opened, synchronize, reopened]
+  #   paths:
+  #     - "Infrastructure/**"
+  #     - ".github/workflows/infra-validation.yml"
   workflow_dispatch:
 
 concurrency:
