@@ -104,6 +104,8 @@ jobs:
       - name: Init TFLint plugins
         run: tflint --init
         working-directory: ${{ env.TF_WORKING_DIR }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
 
       - name: Run TFLint
         run: tflint --recursive --format compact
