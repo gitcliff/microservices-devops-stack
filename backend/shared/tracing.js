@@ -11,7 +11,7 @@ const {
   ATTR_DEPLOYMENT_ENVIRONMENT_NAME,
 } = require('@opentelemetry/semantic-conventions');
 const { PeriodicExportingMetricReader } = require('@opentelemetry/sdk-metrics');
-const { BatchSpanProcessor } = require('@opentelemetry/sdk-trace-node');
+const { BatchSpanProcessor } = require('@opentelemetry/sdk-trace');
 const { W3CTraceContextPropagator } = require('@opentelemetry/core');
 const { diag, DiagConsoleLogger, DiagLogLevel } = require('@opentelemetry/api');
 
