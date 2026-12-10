@@ -23,6 +23,7 @@ spec:
           args: ["-config.file=/etc/tempo/tempo.yaml"]
           securityContext:
             allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
             runAsNonRoot: true
             runAsUser: 10001
             capabilities:
