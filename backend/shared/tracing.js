@@ -39,17 +39,18 @@ const metricExporter = new OTLPMetricExporter({
 const sdk = new NodeSDK({
   resource,
   spanProcessors: [
-    new BatchSpanProcessor(traceExporter, {
+    new BatchSpanProcessor({
+      exporter: traceExporter,
       maxQueueSize: 2048,
       maxExportBatchSize: 512,
       scheduledDelayMillis: 5000,
       exportTimeoutMillis: 30000,
     }),
   ],
-  metricReader: new PeriodicExportingMetricReader({
+  metricReaders: [new PeriodicExportingMetricReader({
     exporter: metricExporter,
     exportIntervalMillis: 15000,
-  }),
+  })],
   textMapPropagator: new W3CTraceContextPropagator(),
   instrumentations: [
     getNodeAutoInstrumentations({
