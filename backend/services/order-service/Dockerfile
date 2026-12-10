@@ -27,8 +27,9 @@ RUN cd /tmp && npm init -y 2>/dev/null \
  && cp -r /tmp/node_modules/cross-spawn /usr/local/lib/node_modules/npm/node_modules/cross-spawn \
  && rm -rf /tmp/* /root/.npm
 
-# 4. Copy application source
+# 4. Copy application source and shared modules
 COPY services/order-service/src ./src
+COPY shared ./shared
 
 # 5. Correct ownership of app files to non-root user
 RUN chown -R nodejs:nodejs /app
@@ -37,4 +38,4 @@ USER nodejs
 
 EXPOSE 3004
 
-CMD ["node", "src/server.js"]
+CMD ["node", "--require", "./shared/tracing.js", "src/server.js"]

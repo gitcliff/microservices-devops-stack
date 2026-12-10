@@ -3,8 +3,8 @@
   "version": "1.0.0",
   "main": "src/server.js",
   "scripts": {
-    "dev": "nodemon src/server.js",
-    "start": "node src/server.js"
+    "dev": "nodemon --require ../../shared/tracing.js src/server.js",
+    "start": "node --require ./shared/tracing.js src/server.js"
   },
   "dependencies": {
     "axios": "^1.6.7",
@@ -13,7 +13,17 @@
     "express": "^4.19.2",
     "http-proxy-middleware": "^4.2.2",
     "pg": "^8.11.5",
-    "prom-client": "^15.1.0"
+    "prom-client": "^15.1.0",
+    "@opentelemetry/sdk-node": "^0.302.0",
+    "@opentelemetry/api": "^1.10.0",
+    "@opentelemetry/auto-instrumentations-node": "^0.82.0",
+    "@opentelemetry/exporter-trace-otlp-http": "^0.302.0",
+    "@opentelemetry/exporter-metrics-otlp-http": "^0.302.0",
+    "@opentelemetry/resources": "^3.1.0",
+    "@opentelemetry/semantic-conventions": "^1.45.0",
+    "@opentelemetry/sdk-metrics": "^3.1.0",
+    "@opentelemetry/sdk-trace": "^3.1.0",
+    "@opentelemetry/core": "^3.1.0"
   },
   "devDependencies": {
     "nodemon": "^3.1.0"
@@ -22,6 +32,8 @@
     "micromatch": "^4.0.8",
     "braces": "^3.0.3",
     "body-parser": "^1.20.9",
-    "follow-redirects": "^1.16.2"
+    "follow-redirects": "^1.16.2",
+    "protobufjs": "^8.4.1",
+    "@opentelemetry/propagator-jaeger": "^2.9.0"
   }
 }

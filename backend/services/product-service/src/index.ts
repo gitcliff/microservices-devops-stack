@@ -1,3 +1,4 @@
+import '../../../shared/tracing'; // Must be first — registers OTel hooks before other imports
 import path from 'path';
 import express from 'express';
 import { createServiceApp } from '../../../shared/createServiceApp';

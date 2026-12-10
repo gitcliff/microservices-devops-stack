@@ -1,3 +1,4 @@
+import '../../../shared/tracing'; // Must be first — registers OTel hooks before other imports
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';

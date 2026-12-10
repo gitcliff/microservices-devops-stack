@@ -17,7 +17,17 @@
     "joi": "^17.11.0",
     "pg": "^8.11.3",
     "prom-client": "^15.1.0",
-    "sharp": "^0.35.5"
+    "sharp": "^0.35.5",
+    "@opentelemetry/sdk-node": "^0.302.0",
+    "@opentelemetry/api": "^1.10.0",
+    "@opentelemetry/auto-instrumentations-node": "^0.82.0",
+    "@opentelemetry/exporter-trace-otlp-http": "^0.302.0",
+    "@opentelemetry/exporter-metrics-otlp-http": "^0.302.0",
+    "@opentelemetry/resources": "^3.1.0",
+    "@opentelemetry/semantic-conventions": "^1.45.0",
+    "@opentelemetry/sdk-metrics": "^3.1.0",
+    "@opentelemetry/sdk-trace": "^3.1.0",
+    "@opentelemetry/core": "^3.1.0"
   },
   "devDependencies": {
     "@types/cors": "^2.8.17",
@@ -31,6 +41,8 @@
     "micromatch": "^4.0.8",
     "braces": "^3.0.3",
     "body-parser": "^1.20.9",
-    "follow-redirects": "^1.16.2"
+    "follow-redirects": "^1.16.2",
+    "protobufjs": "^8.4.1",
+    "@opentelemetry/propagator-jaeger": "^2.9.0"
   }
 }
