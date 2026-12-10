@@ -58,7 +58,7 @@ services:
 
   # OpenTelemetry Collector
   otel-collector:
-    image: otel/opentelemetry-collector-contrib:0.115.0
+    image: otel/opentelemetry-collector-contrib:0.166.0
     container_name: boutique-otel-collector
     command: ["--config=/etc/otelcol-contrib/config.yaml"]
     volumes:
