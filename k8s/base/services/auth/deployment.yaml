@@ -67,6 +67,13 @@ spec:
                 configMapKeyRef:
                   name: boutique-config
                   key: CORS_ORIGINS
+            - name: OTEL_SERVICE_NAME
+              value: "auth"
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              valueFrom:
+                configMapKeyRef:
+                  name: boutique-config
+                  key: OTEL_EXPORTER_OTLP_ENDPOINT
           readinessProbe:
             tcpSocket:
               port: 3002

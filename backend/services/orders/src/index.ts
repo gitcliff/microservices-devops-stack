@@ -1,3 +1,4 @@
+import '../../../shared/tracing'; // Must be first — registers OTel hooks before other imports
 import { createServiceApp } from '../../../shared/createServiceApp';
 import { orderRoutes } from './routes/orders';
 import { connectDB } from './database/connection';

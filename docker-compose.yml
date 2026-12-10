@@ -35,6 +35,41 @@ services:
     command:
       - '--config.file=/etc/prometheus/prometheus.yml'
       - '--storage.tsdb.path=/prometheus'
+      - '--web.enable-remote-write-receiver'
+      - '--enable-feature=exemplar-storage'
+    networks:
+      - boutique-network
+    restart: unless-stopped
+
+  # Grafana Tempo (Distributed Tracing Backend)
+  tempo:
+    image: grafana/tempo:2.6.1
+    container_name: boutique-tempo
+    command: ["-config.file=/etc/tempo/tempo.yaml"]
+    volumes:
+      - ./tempo/tempo.yaml:/etc/tempo/tempo.yaml
+      - tempo_data:/var/tempo
+    ports:
+      - "3200:3200"   # Tempo HTTP API
+      - "9095:9095"   # Tempo gRPC
+    networks:
+      - boutique-network
+    restart: unless-stopped
+
+  # OpenTelemetry Collector
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.115.0
+    container_name: boutique-otel-collector
+    command: ["--config=/etc/otelcol-contrib/config.yaml"]
+    volumes:
+      - ./otel-collector/config.yaml:/etc/otelcol-contrib/config.yaml
+    ports:
+      - "4317:4317"   # OTLP gRPC receiver
+      - "4318:4318"   # OTLP HTTP receiver
+      - "8889:8889"   # Prometheus exporter
+      - "13133:13133" # Health check
+    depends_on:
+      - tempo
     networks:
       - boutique-network
     restart: unless-stopped
@@ -49,6 +84,7 @@ services:
       - GF_SECURITY_ADMIN_USER=admin
       - GF_SECURITY_ADMIN_PASSWORD=${GF_ADMIN_PASSWORD:-admin}
       - GF_USERS_ALLOW_SIGN_UP=false
+      - GF_FEATURE_TOGGLES_ENABLE=traceqlEditor tempoSearch tempoServiceGraph
     volumes:
       - ./grafana/provisioning:/etc/grafana/provisioning
       - grafana_data:/var/lib/grafana
@@ -56,6 +92,7 @@ services:
       - boutique-network
     depends_on:
       - prometheus
+      - tempo
     restart: unless-stopped
 
 
@@ -76,9 +113,13 @@ services:
       - ORDER_SERVICE_URL=http://order-service:3004
       - ORDERS_SERVICE_URL=http://orders:3005
       - USER_SERVICE_URL=http://user-service:3006
+      - OTEL_SERVICE_NAME=gateway
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4318
     depends_on:
       postgres:
         condition: service_healthy
+      otel-collector:
+        condition: service_started
     networks:
       - boutique-network
     restart: unless-stopped
@@ -95,9 +136,13 @@ services:
       - NODE_ENV=development
       - PORT=3002
       - DATABASE_URL=postgresql://postgres:${POSTGRES_PASSWORD}@postgres:5432/auth_db
+      - OTEL_SERVICE_NAME=auth
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4318
     depends_on:
       postgres:
         condition: service_healthy
+      otel-collector:
+        condition: service_started
     networks:
       - boutique-network
     restart: unless-stopped
@@ -114,9 +159,13 @@ services:
       - NODE_ENV=development
       - PORT=3003
       - DATABASE_URL=postgresql://postgres:${POSTGRES_PASSWORD}@postgres:5432/products_db
+      - OTEL_SERVICE_NAME=product-service
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4318
     depends_on:
       postgres:
         condition: service_healthy
+      otel-collector:
+        condition: service_started
     networks:
       - boutique-network
     restart: unless-stopped
@@ -135,12 +184,16 @@ services:
       - DATABASE_URL=postgresql://postgres:${POSTGRES_PASSWORD}@postgres:5432/orders_db
       - AUTH_SERVICE_URL=http://auth:3002
       - PRODUCT_SERVICE_URL=http://product-service:3003
+      - OTEL_SERVICE_NAME=order-service
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4318
     depends_on:
       postgres:
         condition: service_healthy
       auth:
         condition: service_started
       product-service:
+        condition: service_started
+      otel-collector:
         condition: service_started
     networks:
       - boutique-network
@@ -158,9 +211,13 @@ services:
       - NODE_ENV=development
       - PORT=3005
       - DATABASE_URL=postgresql://postgres:${POSTGRES_PASSWORD}@postgres:5432/orders_db
+      - OTEL_SERVICE_NAME=orders
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4318
     depends_on:
       postgres:
         condition: service_healthy
+      otel-collector:
+        condition: service_started
     networks:
       - boutique-network
     restart: unless-stopped
@@ -177,9 +234,13 @@ services:
       - NODE_ENV=development
       - PORT=3006
       - DATABASE_URL=postgresql://postgres:${POSTGRES_PASSWORD}@postgres:5432/users_db
+      - OTEL_SERVICE_NAME=user-service
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4318
     depends_on:
       postgres:
         condition: service_healthy
+      otel-collector:
+        condition: service_started
     networks:
       - boutique-network
     restart: unless-stopped
@@ -207,6 +268,8 @@ volumes:
   prometheus_data:
     driver: local
   grafana_data:
+    driver: local
+  tempo_data:
     driver: local
 
 networks:

@@ -12,3 +12,4 @@ data:
   PRODUCTS_SERVICE_URL: "http://product-service:3003"
   ORDERS_SERVICE_URL: "http://order-service:3004"
   USERS_SERVICE_URL: "http://user-service:3006"
+  OTEL_EXPORTER_OTLP_ENDPOINT: "http://otel-collector:4318"
