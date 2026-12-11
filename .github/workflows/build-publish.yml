@@ -326,7 +326,7 @@ jobs:
       #     --certificate-oidc-issuer https://token.actions.githubusercontent.com \
       #     <registry>/<repo>@<digest>
       - name: Install cosign
-        uses: sigstore/cosign-installer@3454372be43e8dfc343ca2048d4d54a57a7c3fcc # v3.8.2
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
 
       - name: Generate SLSA provenance predicate
         run: |
