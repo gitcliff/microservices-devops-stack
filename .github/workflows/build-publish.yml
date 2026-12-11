@@ -203,8 +203,7 @@ jobs:
 
     permissions:
       contents: read
-      id-token: write
-      attestations: write
+      id-token: write    # OIDC for AWS credentials + cosign keyless signing
 
     strategy:
       fail-fast: false
@@ -314,26 +313,102 @@ jobs:
 
       # ── ATTESTATIONS ────────────────────────────────────────────
       # Generate signed SLSA build provenance and SBOM attestations
-      # using Sigstore keyless signing via the GitHub OIDC token.
-      # Attestations are stored in GitHub's attestation store and
-      # pushed to ECR as OCI referrer artifacts.
+      # using cosign keyless signing via the GitHub OIDC token.
+      # Attestations are pushed to ECR as OCI referrer artifacts.
+      #
+      # Each step retries up to 3 times with backoff to handle
+      # transient Sigstore/Rekor transparency-log errors (HTTP 500).
+      # All retries exhausted = hard failure (no continue-on-error).
       #
       # Verify with:
-      #   gh attestation verify oci://<registry>/<repo>@<digest> --owner gitcliff
+      #   cosign verify-attestation --type slsaprovenance1 \
+      #     --certificate-identity-regexp 'github.com/gitcliff' \
+      #     --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+      #     <registry>/<repo>@<digest>
+      - name: Install cosign
+        uses: sigstore/cosign-installer@3454372be43e8dfc343ca2048d4d54a57a7c3fcc # v3.8.2
+
+      - name: Generate SLSA provenance predicate
+        run: |
+          jq -n \
+            --arg ref    "${{ github.ref }}" \
+            --arg repo   "${{ github.repository }}" \
+            --arg wf     "${{ github.workflow_ref }}" \
+            --arg event  "${{ github.event_name }}" \
+            --arg sha    "${{ github.sha }}" \
+            --arg server "${{ github.server_url }}" \
+            --arg run_id "${{ github.run_id }}" \
+            --arg run_attempt "${{ github.run_attempt }}" \
+            '{
+              buildDefinition: {
+                buildType: "https://slsa-framework.github.io/github-actions-buildtypes/workflow/v1",
+                externalParameters: {
+                  workflow: { ref: $ref, repository: $repo, path: $wf }
+                },
+                internalParameters: {
+                  github: { event_name: $event, runner_environment: "github-hosted" }
+                },
+                resolvedDependencies: [{
+                  uri: ("git+" + $server + "/" + $repo + "@" + $ref),
+                  digest: { gitCommit: $sha }
+                }]
+              },
+              runDetails: {
+                builder: {
+                  id: ($server + "/" + $repo + "/.github/workflows/build-publish.yml@" + $ref)
+                },
+                metadata: {
+                  invocationId: ($server + "/" + $repo + "/actions/runs/" + $run_id + "/attempts/" + $run_attempt)
+                }
+              }
+            }' > /tmp/slsa-provenance.json
+
       - name: Attest build provenance (SLSA)
-        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
-        with:
-          subject-name: "${{ steps.ecr-login.outputs.registry }}/${{ matrix.ecr_name }}"
-          subject-digest: "${{ steps.push.outputs.digest }}"
-          push-to-registry: true
+        env:
+          IMAGE: "${{ steps.ecr-login.outputs.registry }}/${{ matrix.ecr_name }}@${{ steps.push.outputs.digest }}"
+        run: |
+          for attempt in 1 2 3; do
+            echo "::group::SLSA provenance attestation — attempt ${attempt}/3"
+            if cosign attest --yes \
+                 --type slsaprovenance1 \
+                 --predicate /tmp/slsa-provenance.json \
+                 "$IMAGE" 2>&1; then
+              echo "::endgroup::"
+              echo "SLSA attestation succeeded on attempt ${attempt}"
+              exit 0
+            fi
+            echo "::endgroup::"
+            if [ "$attempt" -lt 3 ]; then
+              echo "::warning::Attempt ${attempt} failed — retrying in $((attempt * 15))s"
+              sleep $((attempt * 15))
+            fi
+          done
+          echo "::error::SLSA provenance attestation failed after 3 attempts"
+          exit 1
 
       - name: Attest SBOM (CycloneDX)
-        uses: actions/attest-sbom@bd218ad0dbcb3e146bd073d1d9c6d78e08aa8a0b # v2.4.0
-        with:
-          subject-name: "${{ steps.ecr-login.outputs.registry }}/${{ matrix.ecr_name }}"
-          subject-digest: "${{ steps.push.outputs.digest }}"
-          sbom-path: "/tmp/sbom/${{ matrix.image }}-${{ env.IMAGE_TAG }}.cdx.json"
-          push-to-registry: true
+        env:
+          IMAGE: "${{ steps.ecr-login.outputs.registry }}/${{ matrix.ecr_name }}@${{ steps.push.outputs.digest }}"
+          SBOM_PATH: "/tmp/sbom/${{ matrix.image }}-${{ env.IMAGE_TAG }}.cdx.json"
+        run: |
+          for attempt in 1 2 3; do
+            echo "::group::SBOM attestation — attempt ${attempt}/3"
+            if cosign attest --yes \
+                 --type cyclonedx \
+                 --predicate "$SBOM_PATH" \
+                 "$IMAGE" 2>&1; then
+              echo "::endgroup::"
+              echo "SBOM attestation succeeded on attempt ${attempt}"
+              exit 0
+            fi
+            echo "::endgroup::"
+            if [ "$attempt" -lt 3 ]; then
+              echo "::warning::Attempt ${attempt} failed — retrying in $((attempt * 15))s"
+              sleep $((attempt * 15))
+            fi
+          done
+          echo "::error::SBOM attestation failed after 3 attempts"
+          exit 1
 
       # Write a one-line record: <ecr_name> <sha256:hash>
       # Uploaded as an artifact so the update-manifests job can collect
@@ -475,6 +550,12 @@ jobs:
             echo ""
             echo "### Attestations"
             echo ""
-            echo "Each published image has signed **SLSA build provenance** and **CycloneDX SBOM** attestations."
-            echo "Verify with: \`gh attestation verify oci://<registry>/<repo>@<digest> --owner gitcliff\`"
+            echo "Each published image has signed **SLSA build provenance** and **CycloneDX SBOM** attestations (cosign keyless)."
+            echo "Verify with:"
+            echo "\`\`\`"
+            echo "cosign verify-attestation --type slsaprovenance1 \\\\"
+            echo "  --certificate-identity-regexp 'github.com/gitcliff' \\\\"
+            echo "  --certificate-oidc-issuer https://token.actions.githubusercontent.com \\\\"
+            echo "  <registry>/<repo>@<digest>"
+            echo "\`\`\`"
           } >> "$GITHUB_STEP_SUMMARY"
