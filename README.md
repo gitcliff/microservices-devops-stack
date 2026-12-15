@@ -1,24 +1,75 @@
 # End 2 End Microservices — DevOps Stack
 
-A portfolio-grade microservices e-commerce application with a production-minded CI/CD pipeline featuring automated container builds, vulnerability scanning, SBOM generation, and Docker Hub publishing.
+A portfolio-grade microservices e-commerce application with production-minded CI/CD, infrastructure-as-code on AWS (EKS), GitOps delivery via ArgoCD, full observability, and supply-chain security controls.
 
 ---
 
 ## Services
 
-| Service         | Port | Description                     |
-| --------------- | ---- | ------------------------------- |
-| frontend        | 3000 | React + TypeScript SPA (MUI)    |
-| gateway         | 3001 | API gateway / reverse proxy     |
-| auth            | 3002 | Authentication and JWT issuance |
-| product-service | 3003 | Product catalog (TypeScript)    |
-| order-service   | 3004 | Order processing (JavaScript)   |
-| orders          | 3005 | Order management (TypeScript)   |
-| user-service    | 3006 | User profiles (TypeScript)      |
+| Service         | Port | Description                     | Language   |
+| --------------- | ---- | ------------------------------- | ---------- |
+| frontend        | 3000 | React + TypeScript SPA (MUI)    | TypeScript |
+| gateway         | 3001 | API gateway / reverse proxy     | TypeScript |
+| auth            | 3002 | Authentication and JWT issuance | TypeScript |
+| product-service | 3003 | Product catalog                 | TypeScript |
+| order-service   | 3004 | Order processing                | JavaScript |
+| orders          | 3005 | Order management                | TypeScript |
+| user-service    | 3006 | User profiles                   | TypeScript |
+
+---
+
+## Architecture Overview
+
+```
+┌─────────────────────────────────────────────────────────────────────┐
+│  GitHub Actions CI/CD                                               │
+│  ┌──────────────┐  ┌─────────────────┐  ┌───────────────────────┐  │
+│  │ PR Validation │  │ Build & Publish │  │ Infra Deploy/Validate │  │
+│  │ (9 gates)     │  │ (ECR + attest)  │  │ (Terraform)           │  │
+│  └──────────────┘  └────────┬────────┘  └───────────────────────┘  │
+│                              │                                      │
+│                     ┌────────▼────────┐                             │
+│                     │ Update K8s      │                             │
+│                     │ manifests       │                             │
+│                     └────────┬────────┘                             │
+└──────────────────────────────┼──────────────────────────────────────┘
+                               │
+                     ┌─────────▼─────────┐
+                     │  ArgoCD (GitOps)  │
+                     └─────────┬─────────┘
+                               │
+              ┌────────────────▼────────────────┐
+              │        Amazon EKS Cluster        │
+              │  ┌───────┐ ┌────────┐ ┌───────┐ │
+              │  │Kyverno│ │ExtSec  │ │Backup │ │
+              │  │Policy │ │Operator│ │Vault  │ │
+              │  └───────┘ └────────┘ └───────┘ │
+              │  ┌──────────────────────────────┐│
+              │  │  kube-prometheus-stack        ││
+              │  │  Prometheus │ Grafana │ Tempo ││
+              │  └──────────────────────────────┘│
+              │  ┌──────────────────────────────┐│
+              │  │  Application services (7)    ││
+              │  └──────────────────────────────┘│
+              └──────────────────────────────────┘
+```
 
 ---
 
 ## CI/CD Architecture
+
+### Six-workflow model
+
+| Workflow               | Trigger                          | Purpose                                              |
+| ---------------------- | -------------------------------- | ---------------------------------------------------- |
+| `pr-validation.yml`    | Pull requests to main            | 9-gate quality and security check (no credentials)   |
+| `build-publish.yml`    | Push to main / manual            | Build, scan, publish to ECR, attest, update manifests |
+| `infra-validation.yml` | Manual dispatch                  | Terraform fmt, validate, security scan, plan          |
+| `infra-deploy.yml`     | Manual / scheduled (Mon 06 UTC)  | Terraform plan + apply with approval gate             |
+| `dast-scan.yml`        | After build-publish / manual     | OWASP ZAP dynamic scans (API + frontend)             |
+| `trivy-rescan.yml`     | Daily 06:00 UTC / manual         | Rescan deployed images for newly disclosed CVEs       |
+
+### PR validation gates
 
 ```mermaid
 flowchart TD
@@ -34,24 +85,25 @@ flowchart TD
     PV --> SQ[SonarQube quality gate]
     GL & LB & UT & FS & DB & IT & SA & DS & SQ --> GG{PR Gate}
     GG -->|pass| MG[Merge to main]
-    MG --> BP[Build, Scan & Publish workflow]
-    BP --> BSS[Build image]
-    BSS --> SBOM[Generate SBOM]
+```
+
+### Build & publish pipeline
+
+```mermaid
+flowchart TD
+    MG[Merge to main] --> BP[Build, Scan & Publish workflow]
+    BP --> BSS[Build image matrix x7]
+    BSS --> SBOM[Generate CycloneDX SBOM]
     SBOM --> VG{Vulnerability gate\nHIGH/CRITICAL}
     VG -->|fail| BLOCK[Block — no publish]
     VG -->|pass| SAVE[Save image archive]
-    SAVE --> PUB[Publish to Docker Hub]
-    PUB --> DS2[Record digest]
+    SAVE --> PUB[Publish to Amazon ECR]
+    PUB --> ATT[Cosign attestations\nSLSA provenance + SBOM]
+    ATT --> UM[Update K8s manifests\nwith image digests]
+    UM --> RS[Release summary]
 ```
 
-### Two-workflow model
-
-| Workflow            | Trigger               | Publishes images? | Exposes registry credentials? |
-| ------------------- | --------------------- | ----------------- | ----------------------------- |
-| `pr-validation.yml` | Pull requests to main | No                | No                            |
-| `build-publish.yml` | Push to main / manual | Yes               | Only after all gates pass     |
-
-**Why separate workflows?** PR validation runs untrusted contributor code. Mixing registry credentials into that workflow risks secret exposure. The publishing workflow runs only on trusted, merged code.
+**Why separate PR and publish workflows?** PR validation runs untrusted contributor code. Mixing AWS credentials into that workflow risks secret exposure. The publishing workflow runs only on trusted, merged code.
 
 ---
 
@@ -60,15 +112,18 @@ flowchart TD
 ### Triggers
 
 - **Automatic:** every merge to `main`
-- **Manual:** `workflow_dispatch` from the GitHub Actions UI (any authorised actor)
+- **Manual:** `workflow_dispatch` from the GitHub Actions UI
 
 ### Job sequence
 
 ```
-build-scan-sbom  (matrix × 7 services, parallel)
+build-scan-sbom  (matrix x 7 services, parallel)
        │
        ▼  all must pass
-    publish      (matrix × 7 services, parallel)
+    publish      (matrix x 7 services, parallel)
+       │
+       ▼
+  update-manifests  (digest → Kustomize overlay)
        │
        ▼  always
   release-summary
@@ -80,21 +135,135 @@ build-scan-sbom  (matrix × 7 services, parallel)
 
 1. Checks out the trusted source revision.
 2. Builds the production Docker image.
-3. Generates a CycloneDX JSON SBOM from the final image (evidence retained regardless of gate result).
+3. Generates a CycloneDX JSON SBOM from the final image (retained regardless of gate result).
 4. Runs the Trivy vulnerability gate — blocks publication on HIGH or CRITICAL findings.
 5. Saves the scanned image as a tar archive and uploads it as an artifact.
 
 **`publish`**
 
 1. Downloads the exact pre-scanned archive (no rebuild).
-2. Logs in to Docker Hub — credentials are only present in this job.
-3. Loads and pushes the SHA-tagged image.
-4. Applies the `main` moving alias (push-to-main events only).
-5. Captures and records the image digest.
+2. Authenticates to AWS via OIDC (no long-lived keys).
+3. Logs in to Amazon ECR and pushes the SHA-tagged image.
+4. Generates SLSA build provenance attestation via cosign keyless signing.
+5. Signs and pushes SBOM attestation as an OCI referrer artifact.
+6. Captures and records the image digest.
+
+**`update-manifests`**
+
+- Updates Kustomize dev overlay (`k8s/overlays/dev/kustomization.yaml`) with published image digests, triggering ArgoCD sync.
 
 **`release-summary`**
 
 - Always runs; writes a structured digest table to the workflow summary.
+
+---
+
+## Infrastructure (Terraform)
+
+All AWS infrastructure is managed via Terraform modules in the `Infrastructure/` directory.
+
+### Modules
+
+| Module             | Description                                                     |
+| ------------------ | --------------------------------------------------------------- |
+| `vpc`              | VPC with public/private subnets, NAT Gateway, VPC Flow Logs     |
+| `eks`              | Amazon EKS 1.31 cluster with managed node groups, IRSA, EBS CSI |
+| `ecr`              | ECR repositories with KMS encryption, immutable tags, OIDC push |
+| `argocd`           | ArgoCD GitOps platform (Helm)                                   |
+| `monitoring`       | kube-prometheus-stack — Prometheus, Grafana, AlertManager (Helm) |
+| `kyverno`          | Policy admission controller for image attestation verification  |
+| `external-secrets` | External Secrets Operator backed by AWS Secrets Manager          |
+| `backup`           | AWS Backup vault and plan for EBS volume snapshots               |
+
+### Security highlights
+
+- KMS encryption for all resources (VPC Flow Logs, EKS secrets, ECR, Secrets Manager)
+- VPC default security group restricted to deny all traffic
+- EKS private endpoint access, public access disabled
+- All control-plane log types enabled (api, audit, authenticator, controllerManager, scheduler)
+- OIDC provider for IAM Roles for Service Accounts (IRSA)
+- GitHub Actions OIDC trust for keyless ECR push (no stored AWS keys)
+
+### Infrastructure CI/CD
+
+**Validation** (`infra-validation.yml`):
+
+```
+fmt  →  validate + TFLint  →  Checkov security scan  →  Speculative plan
+```
+
+**Deployment** (`infra-deploy.yml`):
+
+```
+plan  →  environment approval gate  →  apply
+```
+
+Weekly drift detection runs on Mondays at 06:00 UTC.
+
+---
+
+## Kubernetes & GitOps
+
+### Manifest structure
+
+```
+k8s/
+├── base/              # Base manifests (deployments, services, configmaps)
+│   ├── services/      # Per-service deployments and services
+│   ├── postgres/      # PostgreSQL StatefulSet
+│   ├── otel-collector/# OpenTelemetry Collector
+│   ├── tempo/         # Tempo distributed tracing
+│   └── storage/       # PersistentVolumeClaims
+└── overlays/
+    ├── dev/           # Dev environment patches + image refs
+    └── prod/          # Prod environment patches
+```
+
+### ArgoCD
+
+The `argocd/` directory defines:
+
+- **App-of-Apps pattern** (`app-of-apps.yaml`) — single root application deploys all child apps
+- **Environment apps** (`boutique-dev.yaml`, `boutique-prod.yaml`) — per-environment configurations
+- **Per-service apps** (`apps/`) — individual application definitions
+
+ArgoCD watches the K8s manifests. When `build-publish.yml` updates image digests in the dev overlay, ArgoCD automatically syncs the new images to the cluster.
+
+### Kyverno policies
+
+Kyverno verifies image attestations before admitting workloads:
+
+- **SLSA build provenance** — validates cosign-signed provenance attestations
+- **Image source verification** — ensures images originate from the trusted ECR registry
+- Runs in audit mode by default; switchable to enforce
+
+---
+
+## Observability
+
+### Stack
+
+| Component          | Role                    | Local Port |
+| ------------------ | ----------------------- | ---------- |
+| Prometheus         | Metrics collection      | 9090       |
+| Grafana            | Visualization           | 3007       |
+| Tempo              | Distributed tracing     | 3200       |
+| OTel Collector     | Telemetry pipeline      | 4317/4318  |
+
+### OpenTelemetry
+
+All services are instrumented with the OpenTelemetry SDK for automatic trace propagation. The OTel Collector:
+
+- Receives traces (OTLP gRPC + HTTP) and metrics from all services
+- Filters noise (`/health`, `/metrics` paths)
+- Exports traces to Tempo and metrics to Prometheus
+- Applies memory limiting and batching
+
+### Tempo
+
+- 72-hour trace retention
+- Service graph and span metrics generation
+- Remote write to Prometheus with exemplars for trace-to-metric correlation
 
 ---
 
@@ -103,44 +272,63 @@ build-scan-sbom  (matrix × 7 services, parallel)
 ### Registry namespace
 
 ```
-docker.io/<DOCKERHUB_USERNAME>/boutique-<service>:<tag>
-```
-
-Example:
-
-```
-docker.io/myorg/boutique-auth:sha-<full-git-sha>
+<aws-account-id>.dkr.ecr.<region>.amazonaws.com/<service>:<tag>
 ```
 
 ### Tags applied per publish
 
-| Tag                  | Example           | Mutable? | Purpose                         |
-| -------------------- | ----------------- | -------- | ------------------------------- |
-| `sha-<full-git-sha>` | `sha-a1b2c3d4...` | No¹      | Primary deployment identifier   |
-| `main`               | `main`            | Yes      | Convenience pointer for scripts |
-
-¹ Tags are immutable by content-addressed digest, but Docker Hub does not enforce tag-name immutability on free plans. A tag name can be overwritten by pushing again. Use the digest for guaranteed identity (see below).
+| Tag                  | Example           | Mutable? | Purpose                       |
+| -------------------- | ----------------- | -------- | ----------------------------- |
+| `sha-<full-git-sha>` | `sha-a1b2c3d4...` | No       | Primary deployment identifier |
 
 **`latest` is never applied.** Using `latest` as a deployment identifier makes rollback and audit impossible.
 
 ### Tag vs. digest
 
-| Concept | Example                          | Mutable?                       |
-| ------- | -------------------------------- | ------------------------------ |
-| Tag     | `boutique-auth:sha-abc123`       | Yes — a name can be reassigned |
-| Digest  | `boutique-auth@sha256:def456...` | No — content-addressed         |
+| Concept | Example                      | Mutable?                       |
+| ------- | ---------------------------- | ------------------------------ |
+| Tag     | `auth:sha-abc123`            | Yes — a name can be reassigned |
+| Digest  | `auth@sha256:def456...`      | No — content-addressed         |
 
-To pull a specific, immutable image:
+Digests for each run are recorded in the workflow summary and as downloadable artifacts.
+
+---
+
+## Supply Chain Security
+
+### Attestations
+
+Every published image receives two cosign-signed attestations (keyless via Sigstore):
+
+1. **SLSA build provenance** — records who built what, from which source, on which runner
+2. **CycloneDX SBOM** — full software bill of materials attached as an OCI referrer
+
+### Verification
 
 ```bash
-# By SHA tag (usually sufficient)
-docker pull myorg/boutique-auth:sha-<full-git-sha>
+# Verify SLSA provenance
+cosign verify-attestation \
+  --type slsaprovenance \
+  --certificate-identity-regexp "github.com/gitcliff/microservices-devops-stack" \
+  --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
+  <image>@<digest>
 
-# By digest (guaranteed identity, unaffected by tag mutation)
-docker pull myorg/boutique-auth@sha256:def456...
+# Verify SBOM attestation
+cosign verify-attestation \
+  --type cyclonedx \
+  --certificate-identity-regexp "github.com/gitcliff/microservices-devops-stack" \
+  --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
+  <image>@<digest>
 ```
 
-Digests for each run are recorded in the workflow summary and as downloadable artifacts (`digest-boutique-*`).
+### DAST scanning
+
+After a successful build-publish, the DAST workflow (`dast-scan.yml`):
+
+1. Spins up the full Docker Compose stack (database + all services)
+2. Runs OWASP ZAP baseline scans against the API gateway (port 3001) and frontend (port 3000)
+3. Optionally runs active (full) scans with attack vectors
+4. Uploads HTML reports as artifacts
 
 ---
 
@@ -153,24 +341,18 @@ Digests for each run are recorded in the workflow summary and as downloadable ar
 | CRITICAL / HIGH  | No fix available | Allowed (--ignore-unfixed) |
 | MEDIUM and below | Any              | Allowed                    |
 
-The policy is enforced **identically** in both workflows via `.trivy.yaml`, which is the single source of truth for severity level, `ignore-unfixed`, and the ignorefile path. Both the PR image scan (`docker-build` job) and the publish vulnerability gate (`build-scan-sbom` job) reference this file, ensuring a finding that blocks publishing is also caught before merge.
+The policy is enforced **identically** in both workflows via `.trivy.yaml`, the single source of truth. Both the PR image scan and the publish vulnerability gate reference this file.
 
-**Rationale for `--ignore-unfixed`:** base images and npm tooling frequently carry unfixed CVEs with no available remediation. Blocking on these would prevent publishing otherwise-clean services. This is a documented trade-off, not silent suppression.
-
-**Scope of `ignore-unfixed`:** In Trivy 0.69.x this flag suppresses OS-package CVEs with status `will_not_fix` or `fix_deferred`. Node.js (npm) findings with status `affected` and no fixed version are **not** suppressed by this flag and must be handled via explicit `.trivyignore` entries.
-
-**`skip-dirs` is not used for image scans** in either workflow. Excluding system library paths (`/usr/local/lib`, `/usr/lib`) hides OS package vulnerabilities and creates a false sense of security.
+**Daily rescan:** `trivy-rescan.yml` rescans all deployed images at 06:00 UTC against the latest Trivy DB, catching newly disclosed CVEs in already-deployed images.
 
 ### Exceptions
 
 Documented exceptions are in `.trivyignore` at the repo root. Each entry must include:
 
 - CVE ID
-- Affected package and scope (build-time only, OS package, etc.)
-- Rationale (why blocking is not appropriate)
+- Affected package and scope
+- Rationale
 - Owner and review date
-
-Do not add CVE IDs to `.trivyignore` merely to make CI green.
 
 ---
 
@@ -178,93 +360,50 @@ Do not add CVE IDs to `.trivyignore` merely to make CI green.
 
 **Format:** CycloneDX JSON (`*.cdx.json`)
 
-**Naming:** `sbom-boutique-<service>` artifact, file `boutique-<service>-sha-<sha>.cdx.json`
-
 **Contents:** OS packages and application dependencies discovered in the final production image by Trivy.
 
-**Retention:** 30 days as a GitHub Actions artifact.
+**Storage:** Uploaded as a GitHub Actions artifact (30-day retention) AND signed and pushed to ECR as an OCI referrer attestation on the published image.
 
 **When generated:** Before the vulnerability gate — retained even if the gate blocks publication.
 
-**Limitations:**
-
-- SBOMs are stored as GitHub Actions artifacts, not attached to Docker Hub images.
-- SBOMs are not cryptographically signed or attested in the current implementation.
-- Attestation via `docker buildx imagetools` or `cosign` is a documented future enhancement.
-
-To download an SBOM:
-
-```
-GitHub Actions run → Artifacts → sbom-boutique-<service>
-```
-
 ---
 
-## Configuring Docker Hub Credentials
+## Database
 
-You must configure the following in your GitHub repository settings before the workflow can publish:
+PostgreSQL 15 with four logical databases:
 
-### 1. Repository Secrets
+| Database     | Service         |
+| ------------ | --------------- |
+| `auth_db`    | auth            |
+| `products_db`| product-service |
+| `orders_db`  | orders          |
+| `users_db`   | user-service    |
 
-`Settings → Secrets and variables → Actions → Secrets → New repository secret`
+Setup scripts are in `database/`:
 
-| Name                 | Value                                    |
-| -------------------- | ---------------------------------------- |
-| `DOCKERHUB_USERNAME` | Your Docker Hub username or organisation |
-| `DOCKERHUB_TOKEN`    | A Docker Hub Personal Access Token       |
-
-Both are stored as secrets so they do not appear in workflow logs or in expression expansions visible to untrusted code.
-
-**Create the PAT on Docker Hub:** Account Settings → Security → New Access Token.
-
-Recommended PAT permissions: **Read, Write, Delete** scoped to the target repositories only. Do not use your Docker Hub password.
-
-### 3. (Optional) Docker Hub tag immutability
-
-Docker Hub supports tag immutability on paid (Team/Business) plans. To protect the `sha-*` tags:
-
-1. Navigate to each repository on Docker Hub.
-2. Enable **Tag immutability** under repository settings.
-3. Immutability prevents the same tag name from being overwritten after it is pushed.
-
-This is recommended for the `sha-<sha>` tags. The `main` tag must remain mutable (by design).
-
----
-
-## Finding Published Image Digests
-
-### In the GitHub UI
-
-1. Navigate to the Actions tab.
-2. Open the relevant **Build, Scan & Publish** run.
-3. Scroll to the **workflow summary** at the bottom — a table of images and digests is written there.
-4. Alternatively, download the `digest-boutique-<service>` artifact from the run's artifact list.
-
-### From the command line
-
-```bash
-# Inspect a pushed image to retrieve its digest
-docker pull myorg/boutique-auth:sha-<sha>
-docker inspect myorg/boutique-auth:sha-<sha> \
-  --format '{{index .RepoDigests 0}}'
-
-# Pull by digest (immutable reference)
-docker pull myorg/boutique-auth@sha256:<digest>
-```
+- `boutique_full.sql` — full schema and seed data
+- `quick-seed.sql` — minimal test data
+- `setup.sh` — automated initialization
+- `init/` — Docker entrypoint scripts
 
 ---
 
 ## Running Locally with Docker Compose
 
 ```bash
-cd projects/boutique-microservices
+# Copy env template and set POSTGRES_PASSWORD
+cp .env.example .env
 
-# Build and start all services
+# Build and start all services (app + postgres + observability)
 docker compose up --build -d
 
 # Check service health
 curl http://localhost:3002/health   # auth
 curl http://localhost:3003/health   # product-service
+
+# Access observability
+# Grafana:    http://localhost:3007
+# Prometheus: http://localhost:9090
 
 # Tear down
 docker compose down -v
@@ -272,43 +411,72 @@ docker compose down -v
 
 ---
 
+## Configuring Credentials
+
+### AWS (ECR publish + Infrastructure)
+
+The publish workflow authenticates via OIDC — no long-lived AWS keys. Configure:
+
+| Secret         | Value                                                |
+| -------------- | ---------------------------------------------------- |
+| `AWS_ROLE_ARN` | IAM role ARN from Terraform `ecr` module output      |
+
+The role is created by the `ecr` Terraform module with trust policy scoped to the GitHub repo and branch.
+
+### SonarQube / Snyk (optional)
+
+| Secret            | Purpose                |
+| ----------------- | ---------------------- |
+| `SONAR_TOKEN`     | SonarQube quality gate |
+| `SONAR_HOST_URL`  | SonarQube server URL   |
+| `SNYK_TOKEN`      | Snyk dependency scan   |
+
+---
+
 ## What Is Implemented vs. Future Enhancements
 
 ### Implemented
 
-- [x] Build images from correct Dockerfiles with correct build contexts
+- [x] Multi-service Docker builds with correct contexts and `.dockerignore`
 - [x] Commit SHA image tags (`sha-<full-sha>`) — traceable to source
-- [x] `main` moving alias on push-to-main
+- [x] Amazon ECR with KMS encryption and immutable tags
+- [x] OIDC authentication for AWS (no stored credentials)
 - [x] Trivy vulnerability gate (HIGH/CRITICAL, `--ignore-unfixed`)
-- [x] CycloneDX SBOM generation per service from the final image
-- [x] SBOM retained as 30-day GitHub Actions artifact
+- [x] CycloneDX SBOM generation and ECR attestation
+- [x] SLSA build provenance attestation via cosign keyless signing
+- [x] Kyverno admission policies for attestation verification
 - [x] Artifact integrity: scan and publish operate on the same tar archive
-- [x] Registry credentials isolated to publish job only
 - [x] Image digest capture and workflow summary
-- [x] `.dockerignore` for frontend and backend build contexts
-- [x] Documented `.trivyignore` exceptions with rationale
+- [x] GitOps: automated manifest updates trigger ArgoCD sync
+- [x] Infrastructure as Code: 8 Terraform modules (VPC, EKS, ECR, ArgoCD, Monitoring, Kyverno, External Secrets, Backup)
+- [x] Infrastructure CI/CD with Checkov security scanning and drift detection
+- [x] Full observability: Prometheus, Grafana, Tempo, OpenTelemetry Collector
+- [x] DAST scanning with OWASP ZAP (API + frontend)
+- [x] Daily Trivy rescan of deployed images
+- [x] 9-gate PR validation (lint, test, SAST, secrets, dependencies, build, integration, DAST)
+- [x] External Secrets Operator backed by AWS Secrets Manager
+- [x] AWS Backup for EBS volume disaster recovery
 - [x] Least-privilege GitHub token permissions
 - [x] Concurrency control (no concurrent publishes to same ref)
+- [x] Documented `.trivyignore` exceptions with rationale
 
 ### Future Enhancements
 
-- [ ] **SHA-pin third-party actions** — `docker/login-action`, `docker/setup-buildx-action`, and `aquasecurity/trivy-action` are currently referenced by version tag. Pin to commit SHAs and add renovatebot or dependabot to keep them updated.
-- [ ] **SBOM attestation** — Attach SBOMs to images as OCI artifacts using `cosign attest` or `docker buildx imagetools`. Requires cosign setup and a key management decision.
-- [ ] **Provenance attestation** — Generate SLSA build provenance using `actions/attest-build-provenance`. Requires `id-token: write` permission.
-- [ ] **Tag immutability on Docker Hub** — Enable on Team/Business plan for `sha-*` tags.
-- [ ] **Semantic version tags** — Add `v*` tag support for formal releases triggered by git tags.
-- [ ] **Multi-platform builds** — Add `linux/arm64` via `docker buildx` with `--platform linux/amd64,linux/arm64`. Requires re-evaluating the save/load artifact strategy (OCI layout instead of single-platform tar).
-- [ ] **Scheduled rescan** — A weekly workflow that re-scans published images against the latest Trivy DB to catch newly disclosed CVEs in already-deployed images.
-- [ ] **Base image update automation** — Renovatebot or Dependabot configuration to open PRs when `node:22-alpine` receives a patch.
+- [ ] **Semantic version tags** — Add `v*` tag support for formal releases triggered by git tags
+- [ ] **Multi-platform builds** — Add `linux/arm64` via `docker buildx` with `--platform linux/amd64,linux/arm64`
+- [ ] **Base image update automation** — Renovatebot or Dependabot configuration to open PRs when base images receive patches
+- [ ] **Remote Terraform state** — Migrate from local backend to S3 + DynamoDB for team collaboration
+- [ ] **Cost estimation** — Enable Infracost integration in infra-validation workflow
+- [ ] **Runtime security** — OPA/Falco for runtime policy enforcement and anomaly detection
 
 ---
 
 ## Security Posture
 
-This project implements a **security-conscious CI/CD pipeline** suitable as a portfolio demonstration. It is not a fully production-hardened supply chain and should not be represented as such without the following additional controls:
+This project implements a **security-conscious CI/CD pipeline and infrastructure** suitable as a portfolio demonstration of DevSecOps practices:
 
-- SBOM attestation and signing (cosign)
-- SLSA provenance generation and verification
-- Registry tag immutability
-- Dependency update automation
-- Runtime security (admission controllers, policy enforcement)
+- **Build:** Secret scanning, SAST (Semgrep), dependency scanning (Snyk), container image scanning (Trivy)
+- **Publish:** OIDC-based credential exchange, SBOM + provenance attestations (cosign), ECR tag immutability
+- **Deploy:** Kyverno attestation verification, External Secrets for credential injection, ArgoCD GitOps
+- **Runtime:** DAST scanning (OWASP ZAP), daily vulnerability rescan, drift detection
+- **Infrastructure:** KMS encryption everywhere, VPC Flow Logs, least-privilege IAM, private EKS endpoint
