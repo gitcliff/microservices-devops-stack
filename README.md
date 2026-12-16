@@ -23,10 +23,10 @@ A portfolio-grade microservices e-commerce application with production-minded CI
 ```
 ┌─────────────────────────────────────────────────────────────────────┐
 │  GitHub Actions CI/CD                                               │
-│  ┌──────────────┐  ┌─────────────────┐  ┌───────────────────────┐  │
-│  │ PR Validation │  │ Build & Publish │  │ Infra Deploy/Validate │  │
-│  │ (9 gates)     │  │ (ECR + attest)  │  │ (Terraform)           │  │
-│  └──────────────┘  └────────┬────────┘  └───────────────────────┘  │
+│  ┌──────────────┐  ┌─────────────────┐  ┌───────────────────────┐   │
+│  │ PR Validation │  │ Build & Publish │  │ Infra Deploy/Validate│   │
+│  │ (9 gates)     │  │ (ECR + attest)  │  │ (Terraform)          │   │
+│  └──────────────┘  └────────┬────────┘  └───────────────────────┘   │
 │                              │                                      │
 │                     ┌────────▼────────┐                             │
 │                     │ Update K8s      │                             │
@@ -39,14 +39,14 @@ A portfolio-grade microservices e-commerce application with production-minded CI
                      └─────────┬─────────┘
                                │
               ┌────────────────▼────────────────┐
-              │        Amazon EKS Cluster        │
+              │        Amazon EKS Cluster       │
               │  ┌───────┐ ┌────────┐ ┌───────┐ │
               │  │Kyverno│ │ExtSec  │ │Backup │ │
               │  │Policy │ │Operator│ │Vault  │ │
               │  └───────┘ └────────┘ └───────┘ │
               │  ┌──────────────────────────────┐│
-              │  │  kube-prometheus-stack        ││
-              │  │  Prometheus │ Grafana │ Tempo ││
+              │  │  kube-prometheus-stack       ││
+              │  │  Prometheus │ Grafana │ Tempo││
               │  └──────────────────────────────┘│
               │  ┌──────────────────────────────┐│
               │  │  Application services (7)    ││
@@ -63,11 +63,11 @@ A portfolio-grade microservices e-commerce application with production-minded CI
 | Workflow               | Trigger                          | Purpose                                              |
 | ---------------------- | -------------------------------- | ---------------------------------------------------- |
 | `pr-validation.yml`    | Pull requests to main            | 9-gate quality and security check (no credentials)   |
-| `build-publish.yml`    | Push to main / manual            | Build, scan, publish to ECR, attest, update manifests |
-| `infra-validation.yml` | Manual dispatch                  | Terraform fmt, validate, security scan, plan          |
-| `infra-deploy.yml`     | Manual / scheduled (Mon 06 UTC)  | Terraform plan + apply with approval gate             |
+| `build-publish.yml`    | Push to main / manual            | Build, scan, publish to ECR, attest, update manifests|
+| `infra-validation.yml` | Manual dispatch                  | Terraform fmt, validate, security scan, plan         |
+| `infra-deploy.yml`     | Manual / scheduled (Mon 06 UTC)  | Terraform plan + apply with approval gate            |
 | `dast-scan.yml`        | After build-publish / manual     | OWASP ZAP dynamic scans (API + frontend)             |
-| `trivy-rescan.yml`     | Daily 06:00 UTC / manual         | Rescan deployed images for newly disclosed CVEs       |
+| `trivy-rescan.yml`     | Daily 06:00 UTC / manual         | Rescan deployed images for newly disclosed CVEs      |
 
 ### PR validation gates
 
@@ -170,10 +170,10 @@ All AWS infrastructure is managed via Terraform modules in the `Infrastructure/`
 | `eks`              | Amazon EKS 1.31 cluster with managed node groups, IRSA, EBS CSI |
 | `ecr`              | ECR repositories with KMS encryption, immutable tags, OIDC push |
 | `argocd`           | ArgoCD GitOps platform (Helm)                                   |
-| `monitoring`       | kube-prometheus-stack — Prometheus, Grafana, AlertManager (Helm) |
+| `monitoring`       | kube-prometheus-stack — Prometheus, Grafana, AlertManager (Helm)|
 | `kyverno`          | Policy admission controller for image attestation verification  |
-| `external-secrets` | External Secrets Operator backed by AWS Secrets Manager          |
-| `backup`           | AWS Backup vault and plan for EBS volume snapshots               |
+| `external-secrets` | External Secrets Operator backed by AWS Secrets Manager         |
+| `backup`           | AWS Backup vault and plan for EBS volume snapshots              |
 
 ### Security highlights
 
