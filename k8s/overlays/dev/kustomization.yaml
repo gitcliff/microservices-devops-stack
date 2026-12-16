@@ -11,25 +11,25 @@ commonLabels:
 # `kustomize edit set image` updates this block with ECR URIs and
 # immutable sha256 digests after each successful publish.
 images:
-- digest: sha256:3e39b791aaaf144394c65c02cf4e3b06ed57300e0b96ecc05b50837d08071c9b
+- digest: sha256:fbd7b5642a560ee4251031aec3a19aa2c501ea4fed22c1ea82742474ebfc27d4
   name: boutique/auth
   newName: 501588780081.dkr.ecr.us-east-1.amazonaws.com/auth
-- digest: sha256:d94ff93e8ed2028c5994bf7d2fd0ae25df4eee877d980db5356cd8c1287a84d7
+- digest: sha256:ff07586a887154b35ab748c3b347e09b9eb29491ebf09fcbeb9d15191a15bdda
   name: boutique/frontend
   newName: 501588780081.dkr.ecr.us-east-1.amazonaws.com/frontend
-- digest: sha256:435cb6a50875c23323082a377b3b2872078aad86e072da4fce63515fb4f1a98b
+- digest: sha256:b602a131aec1e4888efdf138b3950983c8f9c3a254aa7d581de44f7dac8adc8d
   name: boutique/gateway
   newName: 501588780081.dkr.ecr.us-east-1.amazonaws.com/gateway
-- digest: sha256:a53e028df98cb6414a8441d0a718d3c6caeaaa97fa672462341bd002e56faaf5
+- digest: sha256:d01050c3e551d287b4df4b80c0748d8eeaf030c0d6357c90e965fabb83e77a45
   name: boutique/order-service
   newName: 501588780081.dkr.ecr.us-east-1.amazonaws.com/order-service
-- digest: sha256:be76bba946285303b677bcd976493c3b0d7b0df5fdaa4c83be8f6db37363fe70
+- digest: sha256:c3ada239e690de8deb067083ae89c931c1f469f617a3c0007a6b6f2fb459216a
   name: boutique/orders
   newName: 501588780081.dkr.ecr.us-east-1.amazonaws.com/orders
-- digest: sha256:21c669ac9fe52a93ef185fba27e108365b0b755b89974fd6d3170a06386e2db1
+- digest: sha256:1fcfbd339d6e636824093d4708cf1da8ad5e12966ba999a5502dab91946f66ec
   name: boutique/product-service
   newName: 501588780081.dkr.ecr.us-east-1.amazonaws.com/product-service
-- digest: sha256:7e4652b4f3f99e0e9a3b515e61a7ca0ea7a5f2c8e29923cb6867e12b19b54964
+- digest: sha256:bcde7a14b31e2d82bf44f30c095fc30b020e2809ad572a85869ff731cb0bd16e
   name: boutique/user-service
   newName: 501588780081.dkr.ecr.us-east-1.amazonaws.com/user-service
 
