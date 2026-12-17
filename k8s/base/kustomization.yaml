@@ -15,6 +15,16 @@ resources:
   - secrets.yaml
   - ingress.yaml
   - storage/storageclass.yaml
+  # --- RBAC ---
+  - security/rbac/postgres.yaml
+  - security/rbac/auth.yaml
+  - security/rbac/product-service.yaml
+  - security/rbac/order-service.yaml
+  - security/rbac/orders.yaml
+  - security/rbac/user-service.yaml
+  - security/rbac/gateway.yaml
+  - security/rbac/frontend.yaml
+  # --- Infrastructure ---
   - postgres/init-configmap.yaml
   - postgres/statefulset.yaml
   - postgres/service.yaml

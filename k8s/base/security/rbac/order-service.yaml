@@ -1,0 +1,29 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: order-service
+  labels:
+    app: order-service
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: order-service
+  labels:
+    app: order-service
+rules: []
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: order-service
+  labels:
+    app: order-service
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: order-service
+subjects:
+  - kind: ServiceAccount
+    name: order-service
