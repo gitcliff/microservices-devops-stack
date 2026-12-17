@@ -12,6 +12,7 @@ spec:
       labels:
         app: product-service
     spec:
+      serviceAccountName: product-service
       securityContext:
         runAsNonRoot: true
         seccompProfile:

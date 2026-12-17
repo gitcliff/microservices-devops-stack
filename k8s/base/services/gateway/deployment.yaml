@@ -12,6 +12,7 @@ spec:
       labels:
         app: gateway
     spec:
+      serviceAccountName: gateway
       securityContext:
         runAsNonRoot: true
         seccompProfile:

@@ -12,6 +12,7 @@ spec:
       labels:
         app: order-service
     spec:
+      serviceAccountName: order-service
       securityContext:
         runAsNonRoot: true
         seccompProfile:
