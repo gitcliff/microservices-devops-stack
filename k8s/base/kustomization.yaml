@@ -24,6 +24,19 @@ resources:
   - security/rbac/user-service.yaml
   - security/rbac/gateway.yaml
   - security/rbac/frontend.yaml
+  - security/rbac/otel-collector.yaml
+  - security/rbac/tempo.yaml
+  # --- Network Policies ---
+  - security/network-policies/frontend.yaml
+  - security/network-policies/gateway.yaml
+  - security/network-policies/auth.yaml
+  - security/network-policies/product-service.yaml
+  - security/network-policies/order-service.yaml
+  - security/network-policies/orders.yaml
+  - security/network-policies/user-service.yaml
+  - security/network-policies/postgres.yaml
+  - security/network-policies/otel-collector.yaml
+  - security/network-policies/tempo.yaml
   # --- Infrastructure ---
   - postgres/init-configmap.yaml
   - postgres/statefulset.yaml

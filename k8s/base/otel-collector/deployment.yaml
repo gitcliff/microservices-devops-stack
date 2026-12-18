@@ -12,6 +12,7 @@ spec:
       labels:
         app: otel-collector
     spec:
+      serviceAccountName: otel-collector
       securityContext:
         runAsNonRoot: true
         seccompProfile:

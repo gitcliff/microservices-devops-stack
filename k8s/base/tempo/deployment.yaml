@@ -12,6 +12,7 @@ spec:
       labels:
         app: tempo
     spec:
+      serviceAccountName: tempo
       securityContext:
         runAsNonRoot: true
         fsGroup: 10001

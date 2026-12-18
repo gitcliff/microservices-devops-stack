@@ -208,15 +208,18 @@ Weekly drift detection runs on Mondays at 06:00 UTC.
 
 ```
 k8s/
-├── base/              # Base manifests (deployments, services, configmaps)
-│   ├── services/      # Per-service deployments and services
-│   ├── postgres/      # PostgreSQL StatefulSet
-│   ├── otel-collector/# OpenTelemetry Collector
-│   ├── tempo/         # Tempo distributed tracing
-│   └── storage/       # PersistentVolumeClaims
+├── base/
+│   ├── services/          # Per-service deployments and services
+│   ├── postgres/          # PostgreSQL StatefulSet
+│   ├── otel-collector/    # OpenTelemetry Collector
+│   ├── tempo/             # Tempo distributed tracing
+│   ├── storage/           # PersistentVolumeClaims
+│   └── security/
+│       ├── rbac/              # ServiceAccount + Role + RoleBinding per service
+│       └── network-policies/  # NetworkPolicy per service (least-privilege)
 └── overlays/
-    ├── dev/           # Dev environment patches + image refs
-    └── prod/          # Prod environment patches
+    ├── dev/               # Dev environment patches + image refs
+    └── prod/              # Prod environment patches
 ```
 
 ### ArgoCD
@@ -236,6 +239,64 @@ Kyverno verifies image attestations before admitting workloads:
 - **SLSA build provenance** — validates cosign-signed provenance attestations
 - **Image source verification** — ensures images originate from the trusted ECR registry
 - Runs in audit mode by default; switchable to enforce
+
+### RBAC
+
+Every workload (7 app services + postgres, otel-collector, tempo) runs with a **dedicated ServiceAccount**:
+
+- `automountServiceAccountToken: false` — no K8s API token mounted (none of these services need it)
+- Empty `Role` + `RoleBinding` per service — ensures every pod has a non-default identity for audit trails and future policy enforcement
+- Combined with existing pod security contexts (`runAsNonRoot`, `readOnlyRootFilesystem`, `drop: ["ALL"]`)
+
+### NetworkPolicies
+
+Least-privilege network segmentation enforced per service. All traffic not explicitly allowed is denied.
+
+```
+                    ┌─────────────────┐
+                    │ ingress-nginx   │
+                    └───────┬─────────┘
+                            │
+                 ┌──────────▼──────────┐
+                 │  frontend  :3000    │
+                 └──────────┬──────────┘
+                            │
+                 ┌──────────▼──────────┐
+                 │  gateway   :3001    │
+                 └──┬────┬────┬────┬───┘
+                    │    │    │    │
+        ┌───────────┘    │    │    └───────────┐
+        ▼                ▼    ▼                ▼
+   ┌─────────┐  ┌────────────────┐  ┌──────────────┐
+   │auth:3002│  │product-svc:3003│  │user-svc:3006 │
+   └────┬────┘  └───┬──▲────▲───┘  └──────┬───────┘
+        │           │  │    │              │
+        │    ┌──────┘  │    │              │
+        │    │  ┌──────┘    │              │
+        │    │  │    ┌──────┘              │
+        ▼    ▼  │    │                     ▼
+   ┌─────────────────────────────────────────────┐
+   │              postgres :5432                  │
+   └─────────────────────────────────────────────┘
+```
+
+| Service | Ingress from | Egress to |
+|---|---|---|
+| frontend | ingress-nginx, monitoring | gateway, otel-collector, DNS |
+| gateway | frontend, ingress-nginx, monitoring | auth, product-service, order-service, user-service, otel-collector, DNS |
+| auth | gateway, monitoring | postgres, otel-collector, DNS |
+| product-service | gateway, order-service, orders, monitoring | postgres, otel-collector, DNS |
+| order-service | gateway, monitoring | product-service, postgres, otel-collector, DNS |
+| orders | monitoring | product-service, postgres, otel-collector, DNS |
+| user-service | gateway, monitoring | postgres, otel-collector, DNS |
+| postgres | auth, product-service, order-service, orders, user-service, self, monitoring | DNS only |
+| otel-collector | all app services, monitoring | tempo, DNS |
+| tempo | otel-collector, monitoring | DNS only |
+
+**Design notes:**
+- Cross-namespace rules (DNS, Prometheus, ingress) use `namespaceSelector` without `podSelector` to avoid Kustomize `commonLabels` injection
+- Postgres allows self-ingress for StatefulSet inter-replica traffic
+- All pods retain DNS egress to `kube-system` on port 53
 
 ---
 
@@ -459,6 +520,8 @@ The role is created by the `ecr` Terraform module with trust policy scoped to th
 - [x] Least-privilege GitHub token permissions
 - [x] Concurrency control (no concurrent publishes to same ref)
 - [x] Documented `.trivyignore` exceptions with rationale
+- [x] Per-service RBAC: dedicated ServiceAccounts with `automountServiceAccountToken: false`
+- [x] NetworkPolicies: least-privilege ingress/egress for all 10 workloads
 
 ### Future Enhancements
 
