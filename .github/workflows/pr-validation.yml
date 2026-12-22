@@ -300,7 +300,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          fetch-depth: 0 # full history required by SonarQube
+          fetch-depth: 0 
 
       - name: Download frontend coverage
         uses: actions/download-artifact@v4
@@ -400,7 +400,7 @@ jobs:
         run: npm ci --prefix ${{ matrix.dir }}
 
       - name: Snyk dependency scan
-        uses: snyk/actions/node@11b673cfb4b0dc0d860a1323caa199d54950dcce # master
+        uses: snyk/actions/node@11b673cfb4b0dc0d860a1323caa199d54950dcce 
         env:
           SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
         with:
