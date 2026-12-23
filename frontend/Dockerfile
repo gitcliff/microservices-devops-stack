@@ -29,6 +29,15 @@ RUN apk upgrade --no-cache
 # Install serve globally
 RUN npm install -g serve
 
+# Patch npm-bundled packages with CVE fixes (tar, cross-spawn)
+RUN cd /tmp && npm init -y 2>/dev/null \
+ && npm install tar@8.0.2 cross-spawn@7.1.1 2>/dev/null \
+ && rm -rf /usr/local/lib/node_modules/npm/node_modules/tar \
+ && cp -r /tmp/node_modules/tar /usr/local/lib/node_modules/npm/node_modules/tar \
+ && rm -rf /usr/local/lib/node_modules/npm/node_modules/cross-spawn \
+ && cp -r /tmp/node_modules/cross-spawn /usr/local/lib/node_modules/npm/node_modules/cross-spawn \
+ && rm -rf /tmp/* /root/.npm
+
 # Drop to non-root user for runtime (node user ships with node:alpine, uid 1000)
 RUN mkdir -p /app && chown node:node /app
 USER node
