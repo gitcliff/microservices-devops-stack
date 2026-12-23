@@ -47,8 +47,17 @@ CVE-2026-48815
 #
 # http-cache-semantics (v4.2.0) — npm-internal HTTP cache policy library.
 # Not present in any service package-lock.json; confirmed npm-internal via lock-file inspection.
-# Information disclosure via max-stale Cache-Control directive. No fixed version available.
+# CVE-2026-93748: Information disclosure via max-stale Cache-Control directive.
+# CVE-2026-93750: Information disclosure via improper Vary header wildcard validation.
+# Fixed in 4.3.0 — awaiting npm release that bundles it.
 CVE-2026-93748
+CVE-2026-93750
+#
+# promzard (v2.0.0) — npm-internal interactive prompt library used by `npm init`.
+# Not present in any service package-lock.json; confirmed npm-internal via lock-file inspection.
+# CVE-2026-127109: JavaScript code injection via crafted context property names.
+# No fixed version available. Not reachable — no application code invokes npm-init flows.
+CVE-2026-127109
 
 # ── Application dependency overrides — all backend services ──────────────────
 #
