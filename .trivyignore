@@ -1,3 +1,23 @@
+# ── Frontend build-time dependencies (react-scripts) ─────────────────────────
+#
+# The following CVEs appear in frontend/package-lock.json but do NOT ship in
+# the production Docker image (multi-stage build copies only static files).
+# Upgrading is blocked by react-scripts 5.x compatibility constraints.
+# Owner: repo maintainer | Review: 2027-04
+#
+# svgo (v1.3.2) — pinned by react-scripts → @svgr/plugin-svgo 5.x (requires svgo 1.x).
+# CVE-2026-73650: ReDoS in SVGO path-data parsing.
+# CVE-2026-84370: Arbitrary script execution via incomplete executable link filtering.
+CVE-2026-73650
+CVE-2026-84370
+#
+# domutils (v1.7.0, v2.8.0) — transitive via react-scripts → css-select / htmlparser2 / svgo.
+# CVE-2026-145164: Memory exhaustion vulnerability.
+# CVE-2026-145165: Inefficient algorithm in removeElement.
+# Fixed in 4.1.0 — major-version bump blocked by react-scripts dependency chain.
+CVE-2026-145164
+CVE-2026-145165
+
 # undici — transitive dependency bundled inside npm's own node_modules in the base Node image.
 # Not a direct application dependency. Fixed version not yet available in npm's bundled copy.
 CVE-2026-19534
