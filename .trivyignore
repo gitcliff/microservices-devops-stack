@@ -1,8 +1,22 @@
-# svgo 1.3.2 — transitive build-time dependency via react-scripts → @svgr/plugin-svgo.
-# Does NOT ship in the production Docker image (frontend builds to static files).
-# Cannot be upgraded without breaking @svgr/plugin-svgo 5.x API compatibility.
+# ── Frontend build-time dependencies (react-scripts) ─────────────────────────
+#
+# The following CVEs appear in frontend/package-lock.json but do NOT ship in
+# the production Docker image (multi-stage build copies only static files).
+# Upgrading is blocked by react-scripts 5.x compatibility constraints.
+# Owner: repo maintainer | Review: 2027-04
+#
+# svgo (v1.3.2) — pinned by react-scripts → @svgr/plugin-svgo 5.x (requires svgo 1.x).
+# CVE-2026-73650: ReDoS in SVGO path-data parsing.
+# CVE-2026-84370: Arbitrary script execution via incomplete executable link filtering.
 CVE-2026-73650
 CVE-2026-84370
+#
+# domutils (v1.7.0, v2.8.0) — transitive via react-scripts → css-select / htmlparser2 / svgo.
+# CVE-2026-145164: Memory exhaustion vulnerability.
+# CVE-2026-145165: Inefficient algorithm in removeElement.
+# Fixed in 4.1.0 — major-version bump blocked by react-scripts dependency chain.
+CVE-2026-145164
+CVE-2026-145165
 
 # undici — transitive dependency bundled inside npm's own node_modules in the base Node image.
 # Not a direct application dependency. Fixed version not yet available in npm's bundled copy.
@@ -47,8 +61,17 @@ CVE-2026-48815
 #
 # http-cache-semantics (v4.2.0) — npm-internal HTTP cache policy library.
 # Not present in any service package-lock.json; confirmed npm-internal via lock-file inspection.
-# Information disclosure via max-stale Cache-Control directive. No fixed version available.
+# CVE-2026-93748: Information disclosure via max-stale Cache-Control directive.
+# CVE-2026-93750: Information disclosure via improper Vary header wildcard validation.
+# Fixed in 4.3.0 — awaiting npm release that bundles it.
 CVE-2026-93748
+CVE-2026-93750
+#
+# promzard (v2.0.0) — npm-internal interactive prompt library used by `npm init`.
+# Not present in any service package-lock.json; confirmed npm-internal via lock-file inspection.
+# CVE-2026-127109: JavaScript code injection via crafted context property names.
+# No fixed version available. Not reachable — no application code invokes npm-init flows.
+CVE-2026-127109
 
 # ── Application dependency overrides — all backend services ──────────────────
 #
