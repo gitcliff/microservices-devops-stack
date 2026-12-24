@@ -1,0 +1,85 @@
+{
+  "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
+  "bootstrap-sha": "",
+  "bump-minor-pre-major": true,
+  "bump-patch-for-minor-pre-major": true,
+  "separate-pull-requests": false,
+  "group-pull-request-title-pattern": "chore(release): ${version}",
+  "pull-request-header": "Automated release PR — merging this will create GitHub releases and git tags.",
+  "changelog-sections": [
+    { "type": "feat", "section": "Features" },
+    { "type": "fix", "section": "Bug Fixes" },
+    { "type": "perf", "section": "Performance Improvements" },
+    { "type": "refactor", "section": "Code Refactoring" },
+    { "type": "docs", "section": "Documentation", "hidden": true },
+    { "type": "chore", "section": "Miscellaneous", "hidden": true },
+    { "type": "ci", "section": "CI/CD", "hidden": true },
+    { "type": "test", "section": "Tests", "hidden": true }
+  ],
+  "packages": {
+    ".": {
+      "release-type": "node",
+      "component": "boutique-microservices",
+      "package-name": "boutique-microservices",
+      "changelog-path": "CHANGELOG.md",
+      "include-component-in-tag": false,
+      "include-v-in-tag": true
+    },
+    "frontend": {
+      "release-type": "node",
+      "component": "frontend",
+      "package-name": "frontend",
+      "changelog-path": "CHANGELOG.md",
+      "include-component-in-tag": true,
+      "include-v-in-tag": true
+    },
+    "backend/services/gateway": {
+      "release-type": "node",
+      "component": "gateway",
+      "package-name": "gateway-service",
+      "changelog-path": "CHANGELOG.md",
+      "include-component-in-tag": true,
+      "include-v-in-tag": true
+    },
+    "backend/services/auth": {
+      "release-type": "node",
+      "component": "auth",
+      "package-name": "auth-service",
+      "changelog-path": "CHANGELOG.md",
+      "include-component-in-tag": true,
+      "include-v-in-tag": true
+    },
+    "backend/services/product-service": {
+      "release-type": "node",
+      "component": "product-service",
+      "package-name": "product-service",
+      "changelog-path": "CHANGELOG.md",
+      "include-component-in-tag": true,
+      "include-v-in-tag": true
+    },
+    "backend/services/order-service": {
+      "release-type": "node",
+      "component": "order-service",
+      "package-name": "order-service",
+      "changelog-path": "CHANGELOG.md",
+      "include-component-in-tag": true,
+      "include-v-in-tag": true
+    },
+    "backend/services/orders": {
+      "release-type": "node",
+      "component": "orders",
+      "package-name": "orders-service",
+      "changelog-path": "CHANGELOG.md",
+      "include-component-in-tag": true,
+      "include-v-in-tag": true
+    },
+    "backend/services/user-service": {
+      "release-type": "node",
+      "component": "user-service",
+      "package-name": "user-service",
+      "changelog-path": "CHANGELOG.md",
+      "include-component-in-tag": true,
+      "include-v-in-tag": true
+    }
+  }
+}
