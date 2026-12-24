@@ -18,12 +18,41 @@ env:
 
 # ──────────────────────────────────────────────────────────────
 # Jobs run in waves:
+#   Wave 0 (parallel): commitlint | gitleaks
 #   Wave 1 (parallel): lint/build | sast | dependency-scan | trivy-fs | docker-build
 #   Wave 2 (parallel): unit-tests | integration-tests (needs lint)
 #   Wave 3:            sonarqube-gate  (needs unit-tests coverage artifacts)
 # ──────────────────────────────────────────────────────────────
 
 jobs:
+  # ============================================================
+  # 0. COMMIT MESSAGE LINT  —  Conventional Commits enforcement
+  # ============================================================
+  commitlint:
+    name: Commit Message Lint
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - name: Install commitlint
+        run: npm ci
+
+      - name: Validate PR commits
+        run: |
+          npx commitlint \
+            --from ${{ github.event.pull_request.base.sha }} \
+            --to ${{ github.event.pull_request.head.sha }} \
+            --verbose
+
   gitleaks:
     name: Secret Scanning
     runs-on: ubuntu-latest
@@ -420,6 +449,7 @@ jobs:
     name: PR Gate
     if: always()
     needs:
+      - commitlint
       - gitleaks
       - lint
       - unit-tests
@@ -437,6 +467,7 @@ jobs:
 
           # ── Mandatory jobs: must succeed ──
           for pair in \
+            "commitlint:${{ needs.commitlint.result }}" \
             "lint:${{ needs.lint.result }}" \
             "unit-tests:${{ needs.unit-tests.result }}" \
             "trivy-fs:${{ needs.trivy-fs.result }}" \

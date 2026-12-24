@@ -18,6 +18,8 @@
     "docker:down": "docker-compose down"
   },
   "devDependencies": {
+    "@commitlint/cli": "^19.6.1",
+    "@commitlint/config-conventional": "^19.6.0",
     "concurrently": "^8.2.2"
   },
   "overrides": {
