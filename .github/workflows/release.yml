@@ -1,0 +1,96 @@
+name: Release
+
+# ──────────────────────────────────────────────────────────────────────────────
+# Runs release-please on every push to main. Creates or updates a release PR
+# that bumps versions and generates changelogs based on conventional commits.
+# When the release PR is merged, creates GitHub releases and git tags.
+#
+# The build-publish workflow detects the new tags and applies semver tags
+# to the corresponding Docker images in ECR.
+# ──────────────────────────────────────────────────────────────────────────────
+on:
+  push:
+    branches: [main]
+    # Skip manifest-only commits to avoid unnecessary release-please runs
+    paths-ignore:
+      - "k8s/overlays/*/kustomization.yaml"
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  release-please:
+    name: Release Please
+    runs-on: ubuntu-latest
+
+    outputs:
+      # Root package release
+      release_created: ${{ steps.release.outputs.release_created }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
+      version: ${{ steps.release.outputs.version }}
+      # Per-component releases
+      releases_created: ${{ steps.release.outputs.releases_created }}
+      paths_released: ${{ steps.release.outputs.paths_released }}
+      # Individual service outputs for downstream consumption
+      frontend--release_created: ${{ steps.release.outputs['frontend--release_created'] }}
+      frontend--tag_name: ${{ steps.release.outputs['frontend--tag_name'] }}
+      frontend--version: ${{ steps.release.outputs['frontend--version'] }}
+      gateway--release_created: ${{ steps.release.outputs['gateway--release_created'] }}
+      gateway--tag_name: ${{ steps.release.outputs['gateway--tag_name'] }}
+      gateway--version: ${{ steps.release.outputs['gateway--version'] }}
+      auth--release_created: ${{ steps.release.outputs['auth--release_created'] }}
+      auth--tag_name: ${{ steps.release.outputs['auth--tag_name'] }}
+      auth--version: ${{ steps.release.outputs['auth--version'] }}
+      product-service--release_created: ${{ steps.release.outputs['product-service--release_created'] }}
+      product-service--tag_name: ${{ steps.release.outputs['product-service--tag_name'] }}
+      product-service--version: ${{ steps.release.outputs['product-service--version'] }}
+      order-service--release_created: ${{ steps.release.outputs['order-service--release_created'] }}
+      order-service--tag_name: ${{ steps.release.outputs['order-service--tag_name'] }}
+      order-service--version: ${{ steps.release.outputs['order-service--version'] }}
+      orders--release_created: ${{ steps.release.outputs['orders--release_created'] }}
+      orders--tag_name: ${{ steps.release.outputs['orders--tag_name'] }}
+      orders--version: ${{ steps.release.outputs['orders--version'] }}
+      user-service--release_created: ${{ steps.release.outputs['user-service--release_created'] }}
+      user-service--tag_name: ${{ steps.release.outputs['user-service--tag_name'] }}
+      user-service--version: ${{ steps.release.outputs['user-service--version'] }}
+
+    steps:
+      - name: Run release-please
+        id: release
+        uses: googleapis/release-please-action@a02a34c4d625f9be7cb89156071d6f8e03b22a68 # v4
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Summarize release outputs
+        if: steps.release.outputs.releases_created == 'true'
+        run: |
+          {
+            echo "## Release Summary"
+            echo ""
+            echo "| Component | Version | Tag |"
+            echo "|-----------|---------|-----|"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          # Check each component
+          for component in "" "frontend" "gateway" "auth" "product-service" "order-service" "orders" "user-service"; do
+            if [ -z "$component" ]; then
+              prefix=""
+              name="boutique-microservices"
+            else
+              prefix="${component}--"
+              name="$component"
+            fi
+
+            created_key="${prefix}release_created"
+            tag_key="${prefix}tag_name"
+            version_key="${prefix}version"
+
+            # Access outputs via environment to avoid injection
+            created="${{ steps.release.outputs[format('{0}release_created', env.PREFIX)] }}"
+            if [ "$created" = "true" ]; then
+              echo "| ${name} | ${{ steps.release.outputs[format('{0}version', env.PREFIX)] }} | ${{ steps.release.outputs[format('{0}tag_name', env.PREFIX)] }} |" >> "$GITHUB_STEP_SUMMARY"
+            fi
+          done

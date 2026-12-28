@@ -13,6 +13,9 @@ on:
     # Ignore manifest-only commits from this workflow to prevent infinite loops.
     paths-ignore:
       - "k8s/overlays/*/kustomization.yaml"
+      - "CHANGELOG.md"
+      - "**/CHANGELOG.md"
+      - ".release-please-manifest.json"
   workflow_dispatch:
 
 # Prevent two publish runs from racing on the same ref.
@@ -233,8 +236,15 @@ jobs:
             ecr_name: user-service
 
     steps:
-      # No code checkout needed — this job works exclusively with
-      # the pre-built, pre-scanned archive from build-scan-sbom.
+      # Minimal checkout for git tag resolution (semver tagging).
+      # Only .git metadata is needed — no source files.
+      - name: Checkout (tags only)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+          sparse-checkout: "."
+
       - name: Download scanned image archive
         uses: actions/download-artifact@v4
         with:
@@ -244,8 +254,6 @@ jobs:
       - name: Load image into local Docker daemon
         run: docker load -i "/tmp/docker-images/${{ matrix.image }}.tar"
 
-      # Download the SBOM generated during build-scan-sbom so it can be
-      # cryptographically attested and bound to the pushed image digest.
       - name: Download SBOM artifact
         uses: actions/download-artifact@v4
         with:
@@ -296,6 +304,40 @@ jobs:
         id: ecr-login
         uses: aws-actions/amazon-ecr-login@7290e214a610b32bc0eef81748948b6d466a8783 # v2
 
+      # Resolve semver tag for this service. If release-please has created
+      # a git tag for this component at HEAD, use it as an additional image tag.
+      - name: Resolve semver tag
+        id: semver
+        run: |
+          # Fetch lightweight and annotated tags for the current commit
+          git fetch --tags --force 2>/dev/null || true
+
+          ECR_NAME="${{ matrix.ecr_name }}"
+          SHA="${{ github.sha }}"
+
+          # Look for component-specific tag (e.g., frontend-v1.2.0) or root tag (e.g., v1.0.0)
+          SEMVER_TAG=""
+          for tag in $(git tag --points-at "$SHA" 2>/dev/null); do
+            # Component tag: <component>-v<version>
+            if echo "$tag" | grep -qE "^${ECR_NAME}-v[0-9]+\.[0-9]+\.[0-9]+"; then
+              SEMVER_TAG=$(echo "$tag" | sed "s/^${ECR_NAME}-//")
+              break
+            fi
+            # Root tag: v<version> (applies to all services)
+            if echo "$tag" | grep -qE "^v[0-9]+\.[0-9]+\.[0-9]+$"; then
+              SEMVER_TAG="$tag"
+            fi
+          done
+
+          if [ -n "$SEMVER_TAG" ]; then
+            echo "tag=${SEMVER_TAG}" >> "$GITHUB_OUTPUT"
+            echo "found=true" >> "$GITHUB_OUTPUT"
+            echo "Semver tag resolved: ${SEMVER_TAG}"
+          else
+            echo "found=false" >> "$GITHUB_OUTPUT"
+            echo "No semver tag found for ${ECR_NAME} at ${SHA}"
+          fi
+
       # Tag with the immutable SHA-based tag and push to ECR.
       # After push, capture the image digest (sha256:...) which is the
       # content-addressed, truly immutable identifier used for deployments.
@@ -315,6 +357,20 @@ jobs:
           DIGEST=$(docker inspect --format='{{index .RepoDigests 0}}' "$REMOTE" \
                    | cut -d@ -f2)
           echo "digest=${DIGEST}" >> "$GITHUB_OUTPUT"
+
+      # Push semver tag if release-please created one for this component.
+      # This provides human-readable tags (e.g., v1.2.0) alongside the
+      # immutable SHA-based tags. Both point to the same digest.
+      - name: Tag and push semver version
+        if: steps.semver.outputs.found == 'true'
+        env:
+          REGISTRY: ${{ steps.ecr-login.outputs.registry }}
+          SEMVER_TAG: ${{ steps.semver.outputs.tag }}
+        run: |
+          REMOTE_SEMVER="${REGISTRY}/${{ matrix.ecr_name }}:${SEMVER_TAG}"
+          docker tag "${{ matrix.image }}:${{ env.IMAGE_TAG }}" "$REMOTE_SEMVER"
+          docker push "$REMOTE_SEMVER"
+          echo "Pushed semver tag: ${REMOTE_SEMVER}"
 
       # ── ATTESTATIONS ────────────────────────────────────────────
       # Generate signed SLSA build provenance and SBOM attestations
@@ -538,7 +594,7 @@ jobs:
             echo "| Field | Value |"
             echo "|-------|-------|"
             echo "| Commit  | \`${{ github.sha }}\` |"
-            echo "| Tag     | \`${{ env.IMAGE_TAG }}\` |"
+            echo "| SHA Tag | \`${{ env.IMAGE_TAG }}\` |"
             echo "| Trigger | \`${{ github.event_name }}\` |"
             echo "| Actor   | \`${{ github.actor }}\` |"
             echo ""
