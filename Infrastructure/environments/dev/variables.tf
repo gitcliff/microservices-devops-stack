@@ -82,7 +82,22 @@ variable "access_entries" {
   default = []
 }
 
-variable "repositories" {
-  description = "List of ECR repository names"
-  type        = list(string)
+# --- Environment-specific variables ---
+
+variable "policy_mode" {
+  description = "Kyverno policy validation failure action: Audit or Enforce"
+  type        = string
+  default     = "Audit"
+}
+
+variable "retention_days" {
+  description = "Number of days to retain backup snapshots"
+  type        = number
+  default     = 14
+}
+
+variable "enable_continuous_backup" {
+  description = "Enable continuous (point-in-time) backup for EBS volumes"
+  type        = bool
+  default     = false
 }
