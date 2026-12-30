@@ -8,11 +8,6 @@ output "cluster_endpoint" {
   value       = module.eks.cluster_endpoint
 }
 
-output "ecr_urls" {
-  description = "ECR repository URLs"
-  value       = module.ecr.repository_urls
-}
-
 output "vpc_id" {
   description = "VPC ID"
   value       = module.vpc.vpc_id
@@ -26,11 +21,6 @@ output "argocd_namespace" {
 output "monitoring_namespace" {
   description = "Monitoring namespace"
   value       = module.monitoring.namespace
-}
-
-output "github_actions_role_arn" {
-  description = "IAM role ARN for GitHub Actions ECR push via OIDC"
-  value       = module.ecr.github_actions_role_arn
 }
 
 output "kyverno_namespace" {

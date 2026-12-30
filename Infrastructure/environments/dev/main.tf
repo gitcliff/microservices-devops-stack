@@ -1,7 +1,7 @@
 data "aws_caller_identity" "current" {}
 
 module "vpc" {
-  source = "./modules/vpc"
+  source = "../../modules/vpc"
 
   vpc_name             = var.vpc_name
   cidr_block           = var.vpc_cidr
@@ -12,7 +12,7 @@ module "vpc" {
 }
 
 module "eks" {
-  source = "./modules/eks"
+  source = "../../modules/eks"
 
   cluster_name    = var.cluster_name
   node_group_name = var.node_group_name
@@ -27,12 +27,6 @@ module "eks" {
   access_entries = var.access_entries
 
   depends_on = [module.vpc]
-}
-
-module "ecr" {
-  source = "./modules/ecr"
-
-  repositories = var.repositories
 }
 
 # --- Kubernetes / Helm auth for in-cluster modules ---
@@ -61,7 +55,7 @@ provider "helm" {
 # --- ArgoCD ---
 
 module "argocd" {
-  source = "./modules/argocd"
+  source = "../../modules/argocd"
 
   providers = {
     kubernetes = kubernetes.eks
@@ -74,7 +68,7 @@ module "argocd" {
 # --- Monitoring (kube-prometheus-stack) ---
 
 module "monitoring" {
-  source = "./modules/monitoring"
+  source = "../../modules/monitoring"
 
   providers = {
     kubernetes = kubernetes.eks
@@ -87,7 +81,7 @@ module "monitoring" {
 # --- Kyverno Admission Controller ---
 
 module "kyverno" {
-  source = "./modules/kyverno"
+  source = "../../modules/kyverno"
 
   providers = {
     kubernetes = kubernetes.eks
@@ -95,6 +89,7 @@ module "kyverno" {
   }
 
   ecr_registry = "${data.aws_caller_identity.current.account_id}.dkr.ecr.${var.region}.amazonaws.com"
+  policy_mode  = var.policy_mode
 
   depends_on = [module.eks]
 }
@@ -102,7 +97,7 @@ module "kyverno" {
 # --- External Secrets Operator ---
 
 module "external_secrets" {
-  source = "./modules/external-secrets"
+  source = "../../modules/external-secrets"
 
   providers = {
     kubernetes = kubernetes.eks
@@ -120,9 +115,11 @@ module "external_secrets" {
 # --- AWS Backup (EBS Volume Snapshots) ---
 
 module "backup" {
-  source = "./modules/backup"
+  source = "../../modules/backup"
 
-  cluster_name = var.cluster_name
+  cluster_name             = var.cluster_name
+  retention_days           = var.retention_days
+  enable_continuous_backup = var.enable_continuous_backup
 
   depends_on = [module.eks]
 }
