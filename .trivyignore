@@ -73,6 +73,12 @@ CVE-2026-93750
 # No fixed version available. Not reachable — no application code invokes npm-init flows.
 CVE-2026-127109
 
+# tar (v8.0.2) — npm-internal archive library used during `npm install`.
+# Not reachable at runtime in production containers (multi-stage builds).
+# Fixed in tar 8.1.4/8.1.5 — awaiting node:22-alpine image rebuild that bundles it.
+CVE-2026-162048
+CVE-2026-162092
+
 # ── Application dependency overrides — all backend services ──────────────────
 #
 # braces v3.0.3 — pinned via npm "overrides" in all six backend service package.json
