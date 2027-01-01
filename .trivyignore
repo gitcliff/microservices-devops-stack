@@ -17,6 +17,14 @@ CVE-2026-84370
 # Fixed in 4.1.0 — major-version bump blocked by react-scripts dependency chain.
 CVE-2026-145164
 CVE-2026-145165
+#
+# html-minifier-terser (v6.1.0) — transitive via react-scripts → html-webpack-plugin.
+# No fixed version available (advisory covers all versions).
+# Build-time only — minifies HTML during `react-scripts build`; not in production image.
+# CVE-2026-162103: Template injection through escaped template delimiters.
+# CVE-2026-162110: DoS through quadratic processing time on crafted input.
+CVE-2026-162103
+CVE-2026-162110
 
 # undici — transitive dependency bundled inside npm's own node_modules in the base Node image.
 # Not a direct application dependency. Fixed version not yet available in npm's bundled copy.
@@ -72,6 +80,12 @@ CVE-2026-93750
 # CVE-2026-127109: JavaScript code injection via crafted context property names.
 # No fixed version available. Not reachable — no application code invokes npm-init flows.
 CVE-2026-127109
+
+# tar (v8.0.2) — npm-internal archive library used during `npm install`.
+# Not reachable at runtime in production containers (multi-stage builds).
+# Fixed in tar 8.1.4/8.1.5 — awaiting node:22-alpine image rebuild that bundles it.
+CVE-2026-162048
+CVE-2026-162092
 
 # ── Application dependency overrides — all backend services ──────────────────
 #
