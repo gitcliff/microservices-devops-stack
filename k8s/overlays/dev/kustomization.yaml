@@ -14,7 +14,7 @@ images:
 - digest: sha256:be1a61594cae231c340b31819bc51ef07a8253377ee31f15afa858af0c9f64cb
   name: boutique/auth
   newName: 501588780081.dkr.ecr.us-east-1.amazonaws.com/auth
-- digest: sha256:b247741b80ca3de41468b394f11d00846ab897ac5796cbcff48530faebcda110
+- digest: sha256:02eebe6d16d89149603baec0b8cee15c570cf4ae42e5ea99a7d8fcdbfbc1202a
   name: boutique/frontend
   newName: 501588780081.dkr.ecr.us-east-1.amazonaws.com/frontend
 - digest: sha256:59dd259aa3ca44301ff0ca093790d6b48d38f2790819f25a4968201bd4f83d24
