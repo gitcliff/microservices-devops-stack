@@ -17,6 +17,14 @@ CVE-2026-84370
 # Fixed in 4.1.0 — major-version bump blocked by react-scripts dependency chain.
 CVE-2026-145164
 CVE-2026-145165
+#
+# html-minifier-terser (v6.1.0) — transitive via react-scripts → html-webpack-plugin.
+# No fixed version available (advisory covers all versions).
+# Build-time only — minifies HTML during `react-scripts build`; not in production image.
+# CVE-2026-162103: Template injection through escaped template delimiters.
+# CVE-2026-162110: DoS through quadratic processing time on crafted input.
+CVE-2026-162103
+CVE-2026-162110
 
 # undici — transitive dependency bundled inside npm's own node_modules in the base Node image.
 # Not a direct application dependency. Fixed version not yet available in npm's bundled copy.
